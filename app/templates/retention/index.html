@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, request_badge, empty_state with context %}
+{% block title %}Retention и безопасное удаление{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Управление жизненным циклом данных (retention)</h1>
+    <div class="text-muted small">Правила хранения по категориям, автоматический архив, безопасное удаление только после подтверждения уполномоченным пользователем</div>
+  </div>
+  <form method="post" action="{{ url_for('retention.run') }}">
+    {{ csrf_field() }}
+    <button class="btn btn-success btn-sm" type="submit">Запустить автоархив по правилам</button>
+  </form>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Активов</div><div class="stat-value">{{ stats.assets }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">В архиве</div><div class="stat-value">{{ stats.archived }}</div><div class="help-text">{{ stats.archived_tb | tb }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Ожидают удаления</div><div class="stat-value text-warning">{{ stats.pending }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Удалено подтверждённо</div><div class="stat-value text-success">{{ stats.disposed }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Архив старше срока</div><div class="stat-value">{{ stats.eligible_delete }}</div><div class="help-text">кандидаты на удаление</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Правил хранения</div><div class="stat-value">{{ stats.rules|length }}</div></div></div></div>
+</div>
+
+<div class="alert alert-info small">
+  <strong>Как работает безопасное удаление.</strong> Система не стирает данные на физическом носителе.
+  Инженер создаёт заявку, администратор подтверждает её с указанием метода безопасной очистки
+  (криптографическая очистка, размагничивание, физическое уничтожение) и акта. Событие фиксируется в журнале аудита,
+  запись актива становится tombstone, снимки телеметрии удаляются из MongoDB. Без подтверждения данные не удаляются.
+</div>
+
+<div class="card mb-4">
+  <div class="card-header">Правила хранения по категориям</div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Категория</th><th>Срок хранения, дней</th><th>В архив через, дней</th><th>Автоархив</th><th>Включено</th><th>Записей / старше срока</th><th></th></tr></thead>
+      <tbody>
+        {% for row in stats.dataset %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ row.rule.name }}</div>
+            <div class="help-text">{{ row.rule.category }}</div>
+          </td>
+          <td colspan="5">
+            {% if current_user.is_admin %}
+            <form method="post" action="{{ url_for('retention.update_rule', rule_id=row.rule.id) }}" class="row g-2 align-items-center">
+              {{ csrf_field() }}
+              <div class="col-md-3"><input type="number" min="1" max="7300" class="form-control form-control-sm" name="retention_days" value="{{ row.rule.retention_days }}" aria-label="Срок хранения"></div>
+              <div class="col-md-3"><input type="number" min="1" max="7300" class="form-control form-control-sm" name="archive_after_days" value="{{ row.rule.archive_after_days }}" aria-label="Срок до архива"></div>
+              <div class="col-md-2 form-check ms-2"><input class="form-check-input" type="checkbox" name="auto_archive" {% if row.rule.auto_archive %}checked{% endif %}><label class="form-check-label small">авто</label></div>
+              <div class="col-md-2 form-check"><input class="form-check-input" type="checkbox" name="enabled" {% if row.rule.enabled %}checked{% endif %}><label class="form-check-label small">вкл</label></div>
+              <div class="col-md-1"><button class="btn btn-sm btn-outline-success" type="submit">OK</button></div>
+              <div class="col-md-1 text-end small text-muted">{{ row.rows }} / <span class="text-danger">{{ row.old_rows }}</span></div>
+            </form>
+            {% else %}
+            <div class="row g-2 small">
+              <div class="col-md-3">{{ row.rule.retention_days }} дн.</div>
+              <div class="col-md-3">{{ row.rule.archive_after_days }} дн.</div>
+              <div class="col-md-2">{{ 'да' if row.rule.auto_archive else 'нет' }}</div>
+              <div class="col-md-2">{{ 'да' if row.rule.enabled else 'нет' }}</div>
+              <div class="col-md-2 text-end">{{ row.rows }} / <span class="text-danger">{{ row.old_rows }}</span></div>
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer small text-muted">
+    Автоархив переводит реестр в архив; удаление выполняется только через заявки и подтверждение администратора.
+    Для категории «события» и «журнал аудита» сроки задают политику хранения и используются в отчётах.
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header">Заявки на безопасное удаление</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>№</th><th>Актив</th><th>Инициатор</th><th>Основание</th><th>Объём</th><th>Статус</th><th>Подтверждение</th><th></th></tr></thead>
+      <tbody>
+        {% for request in requests %}
+        <tr class="{% if request.status == 'pending' %}table-warning{% endif %}">
+          <td>{{ request.id }}</td>
+          <td><a href="{{ url_for('assets.asset_detail', asset_id=request.asset_id) }}">{{ request.asset.inventory_number }}</a>
+            <div class="small text-muted">{{ request.asset.vendor_model or '—' }}</div></td>
+          <td class="small">{{ request.requester.full_name if request.requester else '—' }}<div class="text-muted">{{ request.requested_at | dt }}</div></td>
+          <td class="small">{{ request.reason or '—' }}</td>
+          <td class="small">{{ request.freed_tb | tb }}</td>
+          <td>{{ request_badge(request.status) }}</td>
+          <td class="small">
+            {% if request.sanitization_method %}
+            <div>{{ request.method_title }}</div>
+            <div class="text-muted">{{ request.sanitization_note }}</div>
+            <div class="text-muted">{{ request.approver.full_name if request.approver else '' }} · {{ request.approved_at | dt }}</div>
+            {% elif request.status == 'rejected' %}
+            <span class="text-muted">{{ request.rejection_reason or '—' }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            {% if current_user.is_admin and request.status == 'pending' %}
+            <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#approveModal{{ request.id }}">Подтвердить</button>
+            <form method="post" action="{{ url_for('retention.reject', request_id=request.id) }}" class="d-inline" onsubmit="return confirm('Отклонить заявку?');">
+              {{ csrf_field() }}
+              <input type="hidden" name="rejection_reason" value="Отклонено администратором">
+              <button class="btn btn-sm btn-outline-secondary" type="submit">Отклонить</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">{{ empty_state('Заявок нет', 'Создайте заявку из карточки актива или отчёта по избыточности.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Активы в архиве</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead><tr><th>Актив</th><th>Модель</th><th>Дата архива</th><th>Ёмкость</th><th>Статус</th><th>Заявка</th></tr></thead>
+      <tbody>
+        {% for asset in archived_assets %}
+        <tr>
+          <td><a href="{{ url_for('assets.asset_detail', asset_id=asset.id) }}">{{ asset.inventory_number }}</a></td>
+          <td class="small">{{ asset.vendor_model or '—' }}</td>
+          <td class="small">{{ asset.archived_at | dt }}</td>
+          <td class="small">{{ asset.capacity_tb | tb }}</td>
+          <td class="small">{{ asset.status_title }}</td>
+          <td class="small">
+            {% set pending = asset.deletion_requests|selectattr('status', 'equalto', 'pending')|list %}
+            {% if pending %}<span class="badge text-bg-warning">ожидает</span>
+            {% elif asset.deleted_at %}<span class="badge text-bg-dark">удалён</span>
+            {% else %}<span class="text-muted">нет</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">Архивных активов нет.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if current_user.is_admin %}
+{% for request in requests if request.status == 'pending' %}
+<div class="modal fade" id="approveModal{{ request.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('retention.approve', request_id=request.id) }}">
+        {{ csrf_field() }}
+        <div class="modal-header">
+          <h5 class="modal-title">Подтверждение безопасного удаления №{{ request.id }}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small">Актив <strong>{{ request.asset.inventory_number }}</strong> ({{ request.asset.vendor_model or '—' }}),
+            высвобождаемый объём {{ request.freed_tb | tb }}.</p>
+          <div class="alert alert-warning small">
+            Система не стирает данные на носителе. Подтвердите, что выполнена безопасная очистка или физическое уничтожение,
+            и укажите акт. Действие будет записано в журнал аудита.
+          </div>
+          <div class="mb-3">
+            <label class="form-label required" for="method{{ request.id }}">Метод безопасной очистки</label>
+            <select class="form-select" id="method{{ request.id }}" name="sanitization_method" required>
+              <option value="">— выберите —</option>
+              {% for key, title in methods.items() %}<option value="{{ key }}">{{ title }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-0">
+            <label class="form-label required" for="note{{ request.id }}">Акт очистки/уничтожения</label>
+            <textarea class="form-control" id="note{{ request.id }}" name="sanitization_note" rows="2" required placeholder="Номер акта, дата, исполнитель"></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-danger">Подтвердить удаление</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}
