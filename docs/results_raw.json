@@ -1,0 +1,885 @@
+{
+  "generated_at": "2026-12-08T23:53:24",
+  "seed": 20261208,
+  "mongo_available": true,
+  "metrics": {
+    "E": 0.3076,
+    "Q": 0.6924,
+    "grade": {
+      "key": "fair",
+      "title": "Удовлетворительно",
+      "css": "info"
+    },
+    "scores": {
+      "volume": 0.5353,
+      "redundancy": 0.0975,
+      "relevance": 0.6023,
+      "quality": 0.0694
+    },
+    "weights": {
+      "volume": 0.15,
+      "redundancy": 0.3,
+      "relevance": 0.3,
+      "quality": 0.25
+    },
+    "completeness": "full",
+    "missing": [],
+    "counts": {
+      "assets": 72,
+      "capacity_tb": 2390.829999999999,
+      "duplicates": 6,
+      "duplicate_groups": 6,
+      "versions": 10,
+      "dark": 18,
+      "expired": 43,
+      "missing_required": 5,
+      "violations": 5,
+      "contradictions": 4,
+      "telemetry_total": 669,
+      "telemetry_duplicates": 47,
+      "telemetry_assets": 53,
+      "risk_avg": 0.3776,
+      "risk_high": 3,
+      "risk_incomplete": 19,
+      "duplicate_capacity_tb": 98.67,
+      "version_capacity_tb": 81.28,
+      "dark_capacity_tb": 125.81,
+      "dark_overlap_capacity_tb": 0,
+      "expired_capacity_tb": 1766.23
+    },
+    "facts": {
+      "volume": {
+        "capacity_tb": 562.92,
+        "used_tb": 354.42,
+        "fill_ratio": 0.5789,
+        "fill_source": "телеметрия",
+        "avg_monthly_growth": 0.0207,
+        "hhi": 0.8282
+      },
+      "redundancy": {
+        "duplicates": 6,
+        "duplicate_groups": 6,
+        "versions": 10,
+        "telemetry_total": 669,
+        "telemetry_duplicates": 47
+      },
+      "relevance": {
+        "dark_count": 18,
+        "mean_age_days": 1432.4,
+        "max_age_days": 2836,
+        "expired_count": 43
+      },
+      "quality": {
+        "missing_ids": 5,
+        "violation_ids": 5,
+        "contradiction_ids": 4,
+        "no_checksum": 6
+      }
+    },
+    "sensitivity": {
+      "profiles": [
+        {
+          "key": "equal",
+          "title": "Равные веса",
+          "weights": {
+            "volume": 0.25,
+            "redundancy": 0.25,
+            "relevance": 0.25,
+            "quality": 0.25
+          },
+          "E": 0.3261,
+          "delta": 0.0185
+        },
+        {
+          "key": "redundancy_heavy",
+          "title": "Приоритет избыточности",
+          "weights": {
+            "volume": 0.15,
+            "redundancy": 0.4,
+            "relevance": 0.25,
+            "quality": 0.2
+          },
+          "E": 0.2838,
+          "delta": -0.0238
+        },
+        {
+          "key": "relevance_heavy",
+          "title": "Приоритет актуальности",
+          "weights": {
+            "volume": 0.15,
+            "redundancy": 0.25,
+            "relevance": 0.4,
+            "quality": 0.2
+          },
+          "E": 0.3595,
+          "delta": 0.0519
+        },
+        {
+          "key": "quality_heavy",
+          "title": "Приоритет качества",
+          "weights": {
+            "volume": 0.15,
+            "redundancy": 0.2,
+            "relevance": 0.2,
+            "quality": 0.45
+          },
+          "E": 0.2515,
+          "delta": -0.0561
+        },
+        {
+          "key": "volume_heavy",
+          "title": "Приоритет объёма",
+          "weights": {
+            "volume": 0.4,
+            "redundancy": 0.2,
+            "relevance": 0.2,
+            "quality": 0.2
+          },
+          "E": 0.368,
+          "delta": 0.0604
+        }
+      ],
+      "shifts": [
+        {
+          "group": "volume",
+          "title": "Объёмные метрики",
+          "low": 0.2808,
+          "high": 0.3344,
+          "delta": 0.0536
+        },
+        {
+          "group": "redundancy",
+          "title": "Метрики избыточности",
+          "low": 0.3376,
+          "high": 0.2776,
+          "delta": 0.06
+        },
+        {
+          "group": "relevance",
+          "title": "Метрики актуальности",
+          "low": 0.2655,
+          "high": 0.3497,
+          "delta": 0.0842
+        },
+        {
+          "group": "quality",
+          "title": "Метрики качества",
+          "low": 0.3393,
+          "high": 0.2758,
+          "delta": 0.0635
+        }
+      ],
+      "range": [
+        0.2515,
+        0.368
+      ],
+      "max_profile_delta": 0.0604
+    },
+    "candidates": [
+      {
+        "inventory_number": "INV-0010",
+        "reasons": [
+          "версия того же объекта"
+        ],
+        "freed_tb": 6.67,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0011",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 17.16,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0012",
+        "reasons": [
+          "версия того же объекта"
+        ],
+        "freed_tb": 18.31,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0014",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия"
+        ],
+        "freed_tb": 17.97,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0017",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия"
+        ],
+        "freed_tb": 12.62,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0019",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 9.74,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0021",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 16.66,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0023",
+        "reasons": [
+          "списан",
+          "истекла гарантия",
+          "архив старше срока хранения"
+        ],
+        "freed_tb": 6.84,
+        "status": "Списан"
+      },
+      {
+        "inventory_number": "INV-0025",
+        "reasons": [
+          "списан",
+          "истекла гарантия"
+        ],
+        "freed_tb": 19.85,
+        "status": "Списан"
+      },
+      {
+        "inventory_number": "INV-0026",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 2.67,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0028",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 2.87,
+        "status": "В ремонте"
+      },
+      {
+        "inventory_number": "INV-0029",
+        "reasons": [
+          "списан",
+          "архив старше срока хранения"
+        ],
+        "freed_tb": 12.41,
+        "status": "Списан"
+      },
+      {
+        "inventory_number": "INV-0032",
+        "reasons": [
+          "списан",
+          "истекла гарантия"
+        ],
+        "freed_tb": 21.2,
+        "status": "Списан"
+      },
+      {
+        "inventory_number": "INV-0033",
+        "reasons": [
+          "нет обращений более 180 дней"
+        ],
+        "freed_tb": 11.97,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0036",
+        "reasons": [
+          "версия того же объекта"
+        ],
+        "freed_tb": 11.23,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0038",
+        "reasons": [
+          "нет обращений более 180 дней"
+        ],
+        "freed_tb": 1.49,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0039",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия"
+        ],
+        "freed_tb": 15.77,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0040",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 6.0,
+        "status": "На складе"
+      },
+      {
+        "inventory_number": "INV-0043",
+        "reasons": [
+          "версия того же объекта",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 1.97,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0044",
+        "reasons": [
+          "нет обращений более 180 дней"
+        ],
+        "freed_tb": 6.76,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0045",
+        "reasons": [
+          "нет обращений более 180 дней"
+        ],
+        "freed_tb": 2.85,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0046",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 1.28,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0048",
+        "reasons": [
+          "нет обращений более 180 дней"
+        ],
+        "freed_tb": 0.0,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0049",
+        "reasons": [
+          "списан"
+        ],
+        "freed_tb": 0.0,
+        "status": "Списан"
+      },
+      {
+        "inventory_number": "INV-0052",
+        "reasons": [
+          "версия того же объекта"
+        ],
+        "freed_tb": 0.0,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0054",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия"
+        ],
+        "freed_tb": 0.0,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0058",
+        "reasons": [
+          "списан",
+          "истекла гарантия"
+        ],
+        "freed_tb": 0.0,
+        "status": "Списан"
+      },
+      {
+        "inventory_number": "INV-0060",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 0.0,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0061",
+        "reasons": [
+          "нет обращений более 180 дней",
+          "истекла гарантия"
+        ],
+        "freed_tb": 0.0,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0062",
+        "reasons": [
+          "дубликат записи (serial + SHA-256)"
+        ],
+        "freed_tb": 21.67,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0063",
+        "reasons": [
+          "дубликат записи (serial + SHA-256)"
+        ],
+        "freed_tb": 12.4,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0064",
+        "reasons": [
+          "дубликат записи (serial + SHA-256)"
+        ],
+        "freed_tb": 20.97,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0065",
+        "reasons": [
+          "дубликат записи (serial + SHA-256)"
+        ],
+        "freed_tb": 5.93,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0066",
+        "reasons": [
+          "дубликат записи (serial + SHA-256)",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 19.8,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0067",
+        "reasons": [
+          "дубликат записи (serial + SHA-256)",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 17.9,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0068",
+        "reasons": [
+          "версия того же объекта",
+          "истекла гарантия"
+        ],
+        "freed_tb": 12.35,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0069",
+        "reasons": [
+          "версия того же объекта"
+        ],
+        "freed_tb": 20.14,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0070",
+        "reasons": [
+          "версия того же объекта"
+        ],
+        "freed_tb": 7.34,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0071",
+        "reasons": [
+          "версия того же объекта",
+          "истекла гарантия"
+        ],
+        "freed_tb": 1.1,
+        "status": "В эксплуатации"
+      },
+      {
+        "inventory_number": "INV-0072",
+        "reasons": [
+          "версия того же объекта",
+          "истекла гарантия",
+          "выработан нормативный срок"
+        ],
+        "freed_tb": 2.17,
+        "status": "В эксплуатации"
+      }
+    ],
+    "candidates_freed_tb": 366.06,
+    "recommendations": [
+      {
+        "title": "Утилизировать оборудование с истёкшим ресурсом",
+        "affected": 17,
+        "freed_tb": 150.63,
+        "delta_e": 0.0448,
+        "saved_rub_year": 216907.2,
+        "saved_kwh_year": 3012.6
+      },
+      {
+        "title": "Архивировать «тёмные данные»",
+        "affected": 18,
+        "freed_tb": 125.81,
+        "delta_e": 0.0188,
+        "saved_rub_year": 181166.4,
+        "saved_kwh_year": 2516.2
+      },
+      {
+        "title": "Удалить дубликаты записей реестра",
+        "affected": 6,
+        "freed_tb": 98.67,
+        "delta_e": 0.0084,
+        "saved_rub_year": 142084.8,
+        "saved_kwh_year": 1973.4
+      },
+      {
+        "title": "Сократить повторные снимки телеметрии",
+        "affected": 47,
+        "freed_tb": 0.0,
+        "delta_e": 0.007,
+        "saved_rub_year": 0.0,
+        "saved_kwh_year": 0.0
+      },
+      {
+        "title": "Заполнить обязательные поля реестра",
+        "affected": 5,
+        "freed_tb": 0.0,
+        "delta_e": 0.0043,
+        "saved_rub_year": 0.0,
+        "saved_kwh_year": 0.0
+      },
+      {
+        "title": "Устранить нарушения правил предметной области",
+        "affected": 5,
+        "freed_tb": 0.0,
+        "delta_e": 0.0043,
+        "saved_rub_year": 0.0,
+        "saved_kwh_year": 0.0
+      },
+      {
+        "title": "Устранить противоречия статусов",
+        "affected": 4,
+        "freed_tb": 0.0,
+        "delta_e": 0.0035,
+        "saved_rub_year": 0.0,
+        "saved_kwh_year": 0.0
+      },
+      {
+        "title": "Дополнить диагностику оборудования",
+        "affected": 19,
+        "freed_tb": 0.0,
+        "delta_e": null,
+        "saved_rub_year": 0.0,
+        "saved_kwh_year": 0.0
+      }
+    ],
+    "distributions": {
+      "by_type": [
+        {
+          "name": "СХД корпоративная",
+          "assets": 5,
+          "capacity_tb": 1610.31,
+          "used_tb": 866.78
+        },
+        {
+          "name": "Жёсткий диск HDD",
+          "assets": 38,
+          "capacity_tb": 510.67,
+          "used_tb": 316.08
+        },
+        {
+          "name": "NAS-система",
+          "assets": 3,
+          "capacity_tb": 217.6,
+          "used_tb": 171.06
+        },
+        {
+          "name": "Твердотельный накопитель SSD",
+          "assets": 10,
+          "capacity_tb": 38.74,
+          "used_tb": 29.45
+        },
+        {
+          "name": "Без типа",
+          "assets": 1,
+          "capacity_tb": 12.41,
+          "used_tb": 7.64
+        },
+        {
+          "name": "Контроллер СХД",
+          "assets": 7,
+          "capacity_tb": 1.1,
+          "used_tb": 0.0
+        },
+        {
+          "name": "SAN-коммутатор",
+          "assets": 4,
+          "capacity_tb": 0.0,
+          "used_tb": 1.25
+        },
+        {
+          "name": "Блок питания",
+          "assets": 4,
+          "capacity_tb": 0.0,
+          "used_tb": 0.0
+        }
+      ],
+      "by_location": [
+        {
+          "name": "Москва, ЦОД-1 «Главный»",
+          "assets": 14,
+          "capacity_tb": 673.81,
+          "used_tb": 276.23
+        },
+        {
+          "name": "Санкт-Петербург, ЦОД-3",
+          "assets": 14,
+          "capacity_tb": 609.17,
+          "used_tb": 416.16
+        },
+        {
+          "name": "Москва, ЦОД-2 «Резервный»",
+          "assets": 19,
+          "capacity_tb": 582.27,
+          "used_tb": 385.92
+        },
+        {
+          "name": "Казань, ЦОД-4",
+          "assets": 24,
+          "capacity_tb": 525.58,
+          "used_tb": 313.95
+        },
+        {
+          "name": "Без площадки",
+          "assets": 1,
+          "capacity_tb": 0.0,
+          "used_tb": 0.0
+        }
+      ]
+    },
+    "dynamics": {
+      "labels": [
+        "янв 26",
+        "фев 26",
+        "мар 26",
+        "апр 26",
+        "май 26",
+        "июн 26",
+        "июл 26",
+        "авг 26",
+        "сен 26",
+        "окт 26",
+        "ноя 26",
+        "дек 26"
+      ],
+      "months": [
+        "2026-01",
+        "2026-02",
+        "2026-03",
+        "2026-04",
+        "2026-05",
+        "2026-06",
+        "2026-07",
+        "2026-08",
+        "2026-09",
+        "2026-10",
+        "2026-11",
+        "2026-12"
+      ],
+      "registry_capacity_tb": [
+        562.92,
+        562.92,
+        562.92,
+        562.92,
+        562.92,
+        562.92,
+        562.92,
+        562.92,
+        562.92,
+        562.92,
+        562.92,
+        562.92
+      ],
+      "registry_assets": [
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71,
+        71
+      ],
+      "telemetry_used_tb": [
+        1077.71,
+        1120.57,
+        1111.89,
+        1141.14,
+        1278.14,
+        1198.98,
+        1245.36,
+        1284.86,
+        1239.93,
+        1264.84,
+        1556.79,
+        1303.95
+      ],
+      "telemetry_fill": [
+        0.5217,
+        0.5354,
+        0.5383,
+        0.5452,
+        0.5562,
+        0.5708,
+        0.5881,
+        0.5966,
+        0.6005,
+        0.6082,
+        0.6154,
+        0.6315
+      ]
+    }
+  },
+  "costs": {
+    "settings": {
+      "cost_per_tb_month_rub": 120.0,
+      "kwh_per_tb_year": 20.0,
+      "telemetry_doc_bytes": 900.0
+    },
+    "total_tb": 562.92,
+    "redundant_tb": 179.95,
+    "stale_tb": 125.81,
+    "useful_tb": 257.16,
+    "total": {
+      "month_rub": 67550.4,
+      "year_rub": 810604.8,
+      "kwh_year": 11258.4
+    },
+    "redundant": {
+      "month_rub": 21594.0,
+      "year_rub": 259128.0,
+      "kwh_year": 3599.0
+    },
+    "stale": {
+      "month_rub": 15097.2,
+      "year_rub": 181166.4,
+      "kwh_year": 2516.2
+    },
+    "useful": {
+      "month_rub": 30859.2,
+      "year_rub": 370310.4,
+      "kwh_year": 5143.2
+    },
+    "redundant_share": 0.3197,
+    "stale_share": 0.2235,
+    "telemetry_docs": 671,
+    "telemetry_tb": 4e-08
+  },
+  "backup": {
+    "full_id": "results_full_20261208_205324",
+    "full_size": 660759,
+    "full_sha256": "1241acbd64a0b87e7a694f4d369bee4389dd68a1346e11df5b043daa4ea933f2",
+    "full_files": [
+      {
+        "name": "db.sqlite",
+        "sha256": "1241acbd64a0b87e7a694f4d369bee4389dd68a1346e11df5b043daa4ea933f2",
+        "size": 266240
+      },
+      {
+        "name": "mongo/telemetry_results.json",
+        "sha256": "885609e0bf65782b9b6a7b3a605feacc2ad97879c1d624fc7d346f30adde3d16",
+        "size": 388393,
+        "records": 671
+      },
+      {
+        "name": "mongo/source_metadata.json",
+        "sha256": "cd77c29466ec4289cffef5aebdb1aa505aec2e7a1108f9a16d8d33e68e6edbb2",
+        "size": 866,
+        "records": 2
+      },
+      {
+        "name": "mongo/metrics_history.json",
+        "sha256": "69df0a2711eb1f9104e1aaa23c9c303c450e48a6e3ddbfea13fc5d355beebd08",
+        "size": 5260,
+        "records": 6
+      }
+    ],
+    "full_verify": "ok",
+    "incremental_id": "backup_inc_20261208_205324",
+    "incremental_base": "results_full_20261208_205324",
+    "incremental_size": 32683,
+    "incremental_sha256": "1469454de3e53f8e66623ead594f74310243683cd80c7175a471e585063d4633",
+    "incremental_verify": "ok",
+    "incremental_tables": {
+      "storage_assets": 1,
+      "audit_log": 2,
+      "import_batches": 2
+    },
+    "restore_sqlite": true,
+    "restore_mongo": {
+      "metrics_history": 6,
+      "source_metadata": 2,
+      "telemetry_results": 671
+    },
+    "restore_ok": true,
+    "restored_used": 68.76,
+    "original_used": 68.76,
+    "restored_notes_equal": true,
+    "incremental_restore_ok": true
+  },
+  "settings": {
+    "cost_per_tb_month_rub": "120",
+    "kwh_per_tb_year": "20",
+    "telemetry_doc_bytes": "900",
+    "dark_data_days": "180",
+    "default_retention_days": "730",
+    "telemetry_retention_days": "365",
+    "reference_volume_tb": "1000",
+    "currency": "RUB"
+  },
+  "screenshots": [
+    "01-login.png",
+    "02-registry.png",
+    "03-asset-card.png",
+    "04-dashboard.png",
+    "05-metrics.png",
+    "06-redundancy.png",
+    "07-retention-confirm.png",
+    "08-backups-list.png",
+    "09-backup-restore.png",
+    "10-about.png",
+    "11-404.png",
+    "12-import-errors.png"
+  ]
+}
