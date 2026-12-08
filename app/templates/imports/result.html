@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Результат импорта{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Результат импорта</h1>
+    <div class="text-muted small">{{ result.file_name }} · {{ result.file_size }} байт · SHA-256 <span class="code-badge">{{ result.file_checksum }}</span></div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('imports.index') }}">К импорту</a>
+    <a class="btn btn-outline-success btn-sm" href="{{ url_for('assets.list_assets') }}">Открыть реестр</a>
+    <a class="btn btn-outline-success btn-sm" href="{{ url_for('imports.history') }}">История источников</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body"><div class="stat-label">Строк в файле</div><div class="stat-value">{{ result.total }}</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body"><div class="stat-label">Создано</div><div class="stat-value text-success">{{ result.created }}</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body"><div class="stat-label">Обновлено</div><div class="stat-value text-info">{{ result.updated }}</div></div></div></div>
+  <div class="col-6 col-lg-3"><div class="card stat-card"><div class="card-body"><div class="stat-label">Ошибок / пропущено</div><div class="stat-value text-danger">{{ result.errors|length }} / {{ result.skipped }}</div></div></div></div>
+</div>
+
+{% if result.mongo_saved %}
+<div class="alert alert-success small">Метаданные источника сохранены в MongoDB (<code>source_metadata</code>) и продублированы в SQLite (<code>import_batches</code>).</div>
+{% else %}
+<div class="alert alert-warning small">Метаданные источника сохранены только в SQLite: MongoDB недоступна либо импорт не содержал данных. Основные данные реестра не пострадали.</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">Отчёт об ошибках по строкам ({{ result.errors|length }})</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th style="width: 100px;">Строка</th><th style="width: 180px;">Поле</th><th>Сообщение</th></tr></thead>
+      <tbody>
+        {% for error in result.errors %}
+        <tr>
+          <td><span class="badge text-bg-secondary">стр. {{ error.row }}</span></td>
+          <td><span class="code-badge">{{ error.field }}</span></td>
+          <td class="small">{{ error.message }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="text-center text-success py-4">Ошибок нет — все строки импортированы.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if result.errors %}
+  <div class="card-footer small text-muted">
+    Ошибочные строки не изменяют базу. Исправьте указанные поля и повторите импорт: существующие записи обновляются по <code>inventory_number</code>.
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

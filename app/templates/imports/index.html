@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, empty_state with context %}
+{% block title %}Импорт данных{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Импорт данных</h1>
+    <div class="text-muted small">Загрузка реестра оборудования и снимков диагностики с контролем обязательных полей и SHA-256</div>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('imports.history') }}">История источников</a>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Импорт реестра (CSV / JSON)</div>
+      <div class="card-body">
+        <p class="small text-muted">Формирует метаданные записей, контрольные суммы SHA-256 и отчёт об ошибках по строкам. Корректные строки импортируются, ошибочные пропускаются с указанием причины.</p>
+        <form method="post" action="{{ url_for('imports.registry') }}" enctype="multipart/form-data" class="mb-3">
+          {{ csrf_field() }}
+          <div class="mb-2">
+            <label class="form-label" for="registryFile">Файл реестра</label>
+            <input class="form-control" type="file" id="registryFile" name="file" accept=".csv,.json" required>
+          </div>
+          <button class="btn btn-success btn-sm" type="submit">Импортировать реестр</button>
+        </form>
+        <div class="small">
+          <div class="fw-semibold mb-1">Обязательные поля</div>
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            {% for field in ['inventory_number', 'type_code', 'location_name', 'serial_number', 'commissioned_at'] %}
+            <span class="code-badge">{{ field }}</span>
+            {% endfor %}
+          </div>
+          <div class="fw-semibold mb-1">Опциональные поля</div>
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            {% for field in ['capacity_tb', 'warranty_until', 'parent_id', 'used_tb', 'vendor_model', 'purchase_cost_rub', 'status', 'owner'] %}
+            <span class="code-badge">{{ field }}</span>
+            {% endfor %}
+          </div>
+          <div class="text-muted">Разделитель CSV определяется автоматически (<code>;</code> или <code>,</code>), кодировка UTF-8/CP1251. <code>parent_id</code> — инвентарный номер или id родителя.</div>
+          <div class="mt-2">
+            Образцы:
+            <a href="{{ url_for('imports.sample', kind='registry_valid') }}">корректный CSV</a> ·
+            <a href="{{ url_for('imports.sample', kind='registry_errors') }}">CSV с ошибками</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Импорт снимков диагностики (MongoDB)</div>
+      <div class="card-body">
+        <p class="small text-muted">Снимки сохраняются в коллекцию <code>telemetry_results</code>, метаданные источника — в <code>source_metadata</code>. При недоступной MongoDB импорт сообщит об ошибке и не будет частично применён.</p>
+        {% if not mongo_available %}
+        <div class="alert alert-warning small">MongoDB недоступна. Запустите <code>brew services start mongodb-community</code> и повторите.</div>
+        {% endif %}
+        <form method="post" action="{{ url_for('imports.telemetry') }}" enctype="multipart/form-data" class="mb-3">
+          {{ csrf_field() }}
+          <div class="mb-2">
+            <label class="form-label" for="telemetryFile">Файл диагностики</label>
+            <input class="form-control" type="file" id="telemetryFile" name="file" accept=".csv,.json" required>
+          </div>
+          <button class="btn btn-success btn-sm" type="submit" {% if not mongo_available %}disabled{% endif %}>Импортировать диагностику</button>
+        </form>
+        <div class="small">
+          <div class="fw-semibold mb-1">Поля</div>
+          <div class="d-flex flex-wrap gap-1 mb-2">
+            {% for field in ['inventory_number / asset_id', 'captured_at', 'capacity_tb (usable_tb)', 'used_tb', 'smart_alerts', 'wear_used', 'downtime_hours', 'period_hours'] %}
+            <span class="code-badge">{{ field }}</span>
+            {% endfor %}
+          </div>
+          <div class="mt-2"><a href="{{ url_for('imports.sample', kind='telemetry') }}">Скачать образец CSV телеметрии</a></div>
+          <div class="text-muted mt-2">Износ — доля 0…1; занято не может превышать доступный объём. Валидация выполняется по строкам.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Последние импорты</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Дата</th><th>Тип</th><th>Файл</th><th>Размер</th><th>Записей</th><th>Ошибок</th><th>SHA-256</th><th>MongoDB</th></tr></thead>
+      <tbody>
+        {% for batch in batches %}
+        <tr>
+          <td class="small text-nowrap">{{ batch.uploaded_at | dt }}</td>
+          <td>{% if batch.kind == 'registry' %}<span class="badge text-bg-success">реестр</span>{% else %}<span class="badge text-bg-info">диагностика</span>{% endif %}</td>
+          <td class="small">{{ batch.file_name }}</td>
+          <td class="small">{{ batch.file_size }} Б</td>
+          <td>{{ batch.records_count }}</td>
+          <td>{% if batch.errors_count %}<span class="badge text-bg-danger">{{ batch.errors_count }}</span>{% else %}<span class="badge text-bg-success">0</span>{% endif %}</td>
+          <td><span class="code-badge" title="{{ batch.checksum_sha256 }}">{{ (batch.checksum_sha256 or '—')[:12] }}{% if batch.checksum_sha256 %}…{% endif %}</span></td>
+          <td>{% if batch.mongo_saved %}<span class="badge text-bg-success">сохранено</span>{% else %}<span class="badge text-bg-secondary">только SQLite</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">{{ empty_state('Импортов ещё не было', 'Загрузите CSV или JSON с реестром оборудования.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

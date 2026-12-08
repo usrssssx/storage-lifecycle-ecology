@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state with context %}
+{% block title %}История источников{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">История источников данных</h1>
+    <div class="text-muted small">Метаданные импортированных файлов: имя, размер, SHA-256, дата, число записей и ошибок</div>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('imports.index') }}">К импорту</a>
+</div>
+
+{% if not mongo_available %}
+<div class="alert alert-warning small">
+  MongoDB недоступна — показаны сведения из зеркала SQLite (<code>import_batches</code>). Коллекция <code>source_metadata</code> временно недоступна.
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Снимки метаданных из MongoDB · source_metadata</div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Дата</th><th>Тип</th><th>Файл</th><th>Записей</th><th>Ошибок</th><th>SHA-256</th></tr></thead>
+          <tbody>
+            {% for doc in source_metadata %}
+            <tr>
+              <td class="small text-nowrap">{{ doc.uploaded_at | dt }}</td>
+              <td><span class="badge text-bg-light border">{{ doc.kind }}</span></td>
+              <td class="small">{{ doc.file_name }}</td>
+              <td>{{ doc.records_count }}</td>
+              <td>{{ doc.errors_count }}</td>
+              <td><span class="code-badge" title="{{ doc.checksum_sha256 }}">{{ (doc.checksum_sha256 or '—')[:12] }}…</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6">{{ empty_state('Метаданные в MongoDB отсутствуют', 'Импортируйте файл или запустите засев.') }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">Зеркало SQLite · import_batches</div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Дата</th><th>Файл</th><th>Записей</th><th>Ошибок</th><th>Mongo</th></tr></thead>
+          <tbody>
+            {% for batch in batches %}
+            <tr>
+              <td class="small text-nowrap">{{ batch.uploaded_at | dt }}</td>
+              <td class="small">{{ batch.file_name }}</td>
+              <td>{{ batch.records_count }}</td>
+              <td>{% if batch.errors_count %}<span class="text-danger">{{ batch.errors_count }}</span>{% else %}0{% endif %}</td>
+              <td>{% if batch.mongo_saved %}<span class="badge text-bg-success">да</span>{% else %}<span class="badge text-bg-secondary">нет</span>{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">Записей нет.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
