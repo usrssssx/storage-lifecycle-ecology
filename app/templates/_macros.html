@@ -1,0 +1,80 @@
+{# Общие макросы интерфейса #}
+
+{% macro csrf_field() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro status_badge(status) -%}
+{% set classes = {'active': 'success', 'stock': 'secondary', 'repair': 'warning', 'retired': 'dark'} %}
+<span class="badge text-bg-{{ classes.get(status, 'secondary') }}">{{ enums.ASSET_STATUSES.get(status, status) }}</span>
+{%- endmacro %}
+
+{% macro maint_badge(status) -%}
+{% set classes = {'planned': 'info', 'done': 'success', 'cancelled': 'secondary'} %}
+<span class="badge text-bg-{{ classes.get(status, 'secondary') }}">{{ enums.MAINTENANCE_STATUSES.get(status, status) }}</span>
+{%- endmacro %}
+
+{% macro request_badge(status) -%}
+{% set classes = {'pending': 'warning', 'approved': 'info', 'rejected': 'secondary', 'disposed': 'dark'} %}
+<span class="badge text-bg-{{ classes.get(status, 'secondary') }}">{{ enums.DELETE_STATUSES.get(status, status) }}</span>
+{%- endmacro %}
+
+{% macro metric_bar(value) -%}
+{% if value is none %}
+<span class="text-muted small">неполные данные</span>
+{% else %}
+{% set pct = (value * 100) | round(1) %}
+{% set color = 'success' if value < 0.25 else ('info' if value < 0.45 else ('warning' if value < 0.65 else 'danger')) %}
+<div class="d-flex align-items-center gap-2">
+  <div class="progress flex-grow-1" style="height: 8px; min-width: 60px;">
+    <div class="progress-bar bg-{{ color }}" style="width: {{ pct }}%"></div>
+  </div>
+  <span class="small fw-semibold" style="min-width: 3.4rem;">{{ '%.3f'|format(value) }}</span>
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro pager(pagination) -%}
+{% if pagination.pages > 1 %}
+<nav aria-label="Постраничный вывод">
+  <ul class="pagination pagination-sm mb-0">
+    <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for(request.endpoint, **dict(request.args.to_dict(), page=pagination.prev_num or 1)) }}">←</a>
+    </li>
+    {% for p in pagination.iter_pages(left_edge=1, left_current=2, right_current=2, right_edge=1) %}
+      {% if p %}
+        <li class="page-item {% if p == pagination.page %}active{% endif %}">
+          <a class="page-link" href="{{ url_for(request.endpoint, **dict(request.args.to_dict(), page=p)) }}">{{ p }}</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">…</span></li>
+      {% endif %}
+    {% endfor %}
+    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+      <a class="page-link" href="{{ url_for(request.endpoint, **dict(request.args.to_dict(), page=pagination.next_num or pagination.pages)) }}">→</a>
+    </li>
+  </ul>
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{% macro empty_state(text, hint='') -%}
+<div class="text-center py-5 text-muted">
+  <div class="display-6 mb-2">∅</div>
+  <p class="mb-1">{{ text }}</p>
+  {% if hint %}<p class="small">{{ hint }}</p>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro sort_header(field, title, current_sort) -%}
+{% set args = request.args.to_dict() %}
+{% if current_sort and current_sort.startswith(field ~ ':desc') %}
+  {% set new_sort = field ~ ':asc' %}
+  {% set arrow = '▼' %}
+{% else %}
+  {% set new_sort = field ~ ':desc' %}
+  {% set arrow = '▲' %}
+{% endif %}
+{% set _ = args.update({'sort': new_sort, 'page': 1}) %}
+<th><a class="link-dark text-decoration-none" href="{{ url_for(request.endpoint, **args) }}">{{ title }} <small class="text-muted">{{ arrow }}</small></a></th>
+{%- endmacro %}

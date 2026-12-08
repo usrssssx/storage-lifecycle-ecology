@@ -1,0 +1,190 @@
+:root {
+  --brand: #0f5132;
+  --brand-light: #d1e7dd;
+  --ink: #1f2933;
+}
+
+body {
+  background-color: #f6f8fa;
+  color: var(--ink);
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #198754, #0dcaf0);
+  color: #fff;
+  font-weight: 700;
+}
+
+.card {
+  border: 1px solid #e3e8ee;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+}
+
+.card-header {
+  background-color: #fff;
+  border-bottom: 1px solid #eef2f6;
+  font-weight: 600;
+  border-radius: 14px 14px 0 0 !important;
+}
+
+.stat-card .stat-value {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.stat-card .stat-label {
+  color: #6c757d;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.metric-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.3rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 6px;
+  background: #eef2f6;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.table > :not(caption) > * > * {
+  padding: 0.55rem 0.65rem;
+}
+
+.table thead th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #6c757d;
+  background: #fbfcfd;
+  white-space: nowrap;
+}
+
+.table-hover tbody tr:hover {
+  background-color: #f3f7fb;
+}
+
+.timeline {
+  position: relative;
+  padding-left: 1.4rem;
+}
+
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 0.42rem;
+  top: 0.3rem;
+  bottom: 0.3rem;
+  border-left: 2px solid #dee2e6;
+}
+
+.timeline-item {
+  position: relative;
+  padding-bottom: 0.9rem;
+}
+
+.timeline-item::before {
+  content: "";
+  position: absolute;
+  left: -1.28rem;
+  top: 0.35rem;
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 50%;
+  background: #198754;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #198754;
+}
+
+.hero-login {
+  min-height: calc(100vh - 160px);
+  display: flex;
+  align-items: center;
+}
+
+.login-card {
+  max-width: 460px;
+  width: 100%;
+}
+
+.login-side {
+  background:
+    radial-gradient(circle at 20% 20%, rgba(25, 135, 84, 0.85), transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(13, 202, 240, 0.55), transparent 40%),
+    #0b2e1f;
+  color: #fff;
+  border-radius: 18px;
+}
+
+.chart-box {
+  position: relative;
+  height: 260px;
+}
+
+.chart-box-sm {
+  position: relative;
+  height: 210px;
+}
+
+.code-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  background: #f1f3f5;
+  border-radius: 6px;
+  padding: 0.15rem 0.4rem;
+  word-break: break-all;
+}
+
+.score-ring {
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.help-text {
+  font-size: 0.8rem;
+  color: #6c757d;
+}
+
+.sticky-actions {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 5;
+}
+
+.form-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  margin-bottom: 0.2rem;
+}
+
+.required::after {
+  content: " *";
+  color: #dc3545;
+}
+
+@media (max-width: 991.98px) {
+  .container-fluid.px-4 {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+}

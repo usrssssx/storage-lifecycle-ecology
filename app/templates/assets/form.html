@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}{{ 'Редактирование актива' if asset else 'Новый актив' }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">{{ 'Редактирование актива ' ~ asset.inventory_number if asset else 'Новый актив' }}</h1>
+    <div class="text-muted small">Поля, отмеченные звёздочкой, обязательны. Контрольная сумма SHA-256 пересчитывается автоматически.</div>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('assets.asset_detail', asset_id=asset.id) if asset else url_for('assets.list_assets') }}">Назад</a>
+</div>
+
+<form method="post" action="{{ url_for('assets.update_asset', asset_id=asset.id) if asset else url_for('assets.create_asset') }}">
+  {{ csrf_field() }}
+  <div class="row g-4">
+    <div class="col-lg-8">
+      <div class="card mb-4">
+        <div class="card-header">Идентификация</div>
+        <div class="card-body row g-3">
+          <div class="col-md-6">
+            <label class="form-label required" for="inventory_number">Инвентарный номер</label>
+            <input type="text" class="form-control" id="inventory_number" name="inventory_number" required value="{{ asset.inventory_number if asset else '' }}" maxlength="50">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="serial_number">Серийный номер</label>
+            <input type="text" class="form-control" id="serial_number" name="serial_number" value="{{ asset.serial_number if asset and asset.serial_number else '' }}" maxlength="100">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required" for="type_id">Тип оборудования</label>
+            <select class="form-select" id="type_id" name="type_id" required>
+              <option value="">— выберите тип —</option>
+              {% for t in types %}
+              <option value="{{ t.id }}" {% if asset and asset.type_id == t.id %}selected{% endif %}>{{ t.name }} ({{ t.code }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label required" for="location_id">Площадка</label>
+            <select class="form-select" id="location_id" name="location_id" required>
+              <option value="">— выберите площадку —</option>
+              {% for loc in locations %}
+              <option value="{{ loc.id }}" {% if asset and asset.location_id == loc.id %}selected{% endif %}>{{ loc.name }}{% if loc.rack_code %} · {{ loc.rack_code }}{% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="vendor_model">Производитель и модель</label>
+            <input type="text" class="form-control" id="vendor_model" name="vendor_model" value="{{ asset.vendor_model if asset and asset.vendor_model else '' }}" maxlength="255">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="parent_id">Родительский актив (СХД/сервер)</label>
+            <select class="form-select" id="parent_id" name="parent_id">
+              <option value="">— нет (корневой) —</option>
+              {% for p in parents %}
+              <option value="{{ p.id }}" {% if asset and asset.parent_id == p.id %}selected{% endif %}>{{ p.inventory_number }} · {{ p.vendor_model or p.type.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">Ёмкость, даты и стоимость</div>
+        <div class="card-body row g-3">
+          <div class="col-md-4">
+            <label class="form-label" for="capacity_tb">Ёмкость, ТБ</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="capacity_tb" name="capacity_tb" value="{{ asset.capacity_tb if asset else 0 }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="used_tb">Занято, ТБ</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="used_tb" name="used_tb" value="{{ asset.used_tb if asset else 0 }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="purchase_cost_rub">Цена приобретения, ₽</label>
+            <input type="number" step="0.01" min="0" class="form-control" id="purchase_cost_rub" name="purchase_cost_rub" value="{{ asset.purchase_cost_rub if asset else 0 }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="commissioned_at">Дата ввода в эксплуатацию</label>
+            <input type="date" class="form-control" id="commissioned_at" name="commissioned_at" value="{{ asset.commissioned_at.isoformat() if asset and asset.commissioned_at else '' }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="warranty_until">Гарантия до</label>
+            <input type="date" class="form-control" id="warranty_until" name="warranty_until" value="{{ asset.warranty_until.isoformat() if asset and asset.warranty_until else '' }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label" for="status">Статус</label>
+            <select class="form-select" id="status" name="status">
+              {% for key, title in enums.ASSET_STATUSES.items() %}
+              <option value="{{ key }}" {% if asset and asset.status == key %}selected{% endif %}>{{ title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">Владелец данных и примечания</div>
+        <div class="card-body row g-3">
+          <div class="col-md-6">
+            <label class="form-label" for="owner">Владелец данных (подразделение)</label>
+            <input type="text" class="form-control" id="owner" name="owner" value="{{ asset.owner if asset and asset.owner else '' }}" maxlength="100">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label" for="owner_contact">Контакт владельца (шифруется Fernet)</label>
+            <input type="text" class="form-control" id="owner_contact" name="owner_contact" value="{{ contact|default('') }}" maxlength="120">
+            <div class="help-text">Хранится в зашифрованном виде; инженеру показывается маска.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="notes">Примечание</label>
+            <textarea class="form-control" id="notes" name="notes" rows="2">{{ asset.notes if asset and asset.notes else '' }}</textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2">
+        <button type="submit" class="btn btn-success">{{ 'Сохранить изменения' if asset else 'Создать актив' }}</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('assets.asset_detail', asset_id=asset.id) if asset else url_for('assets.list_assets') }}">Отмена</a>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card">
+        <div class="card-header">Проверки предметной области</div>
+        <div class="card-body small">
+          <ul class="mb-0 ps-3">
+            <li>Инвентарный номер уникален и обязателен.</li>
+            <li>Занятый объём не может превышать ёмкость.</li>
+            <li>Дата ввода не может быть позже окончания гарантии.</li>
+            <li>Отрицательные ёмкость и стоимость недопустимы.</li>
+            <li>Родитель не может быть активом самого себя.</li>
+            <li>После сохранения пересчитывается SHA-256 и пишется запись в журнал аудита со старыми и новыми значениями.</li>
+          </ul>
+          {% if asset %}
+          <hr>
+          <div class="text-muted mb-1">Текущая контрольная сумма:</div>
+          <div class="code-badge">{{ asset.checksum_sha256 or 'не рассчитана' }}</div>
+          <div class="text-muted mt-2 mb-1">Создан / изменён:</div>
+          <div>{{ asset.created_at | dt }}</div>
+          <div>{{ asset.updated_at | dt }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

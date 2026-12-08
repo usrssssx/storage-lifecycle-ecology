@@ -1,0 +1,114 @@
+{% from "_macros.html" import csrf_field with context %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Система учёта жизненного цикла оборудования хранения{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body class="d-flex flex-column min-vh-100">
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand d-flex align-items-center gap-2" href="{{ url_for('main.dashboard') if current_user.is_authenticated else url_for('auth.login') }}">
+      <span class="brand-mark">Э</span>
+      <span class="d-none d-md-inline">Экология данных · СХД</span>
+    </a>
+    {% if current_user.is_authenticated %}
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-label="Меню">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="mainNav">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('main.dashboard') }}">Дашборд</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('assets.list_assets') }}">Реестр</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('assets.list_events') }}">События</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('maintenance.index') }}">ТО</a></li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('imports.index') }}">Импорт</a></li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Аналитика</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{{ url_for('analytics.metrics') }}">Метрики и индекс E</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('analytics.redundancy') }}">Избыточность и кандидаты</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('analytics.telemetry') }}">Диагностика</a></li>
+          </ul>
+        </li>
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">Данные</a>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{{ url_for('retention.index') }}">Retention</a></li>
+            {% if current_user.is_admin %}
+            <li><a class="dropdown-item" href="{{ url_for('backup.index') }}">Резервные копии</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('admin.audit') }}">Журнал аудита</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('admin.users') }}">Пользователи и роли</a></li>
+            {% endif %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{{ url_for('dictionaries.locations') }}">Площадки</a></li>
+            <li><a class="dropdown-item" href="{{ url_for('dictionaries.types') }}">Типы оборудования</a></li>
+          </ul>
+        </li>
+        <li class="nav-item"><a class="nav-link" href="{{ url_for('main.about') }}">Об авторе</a></li>
+      </ul>
+      <ul class="navbar-nav">
+        <li class="nav-item dropdown">
+          <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+            {{ current_user.full_name }} <span class="badge text-bg-secondary ms-1">{{ current_user.role_title }}</span>
+            {% if pending_deletions %}<span class="badge text-bg-warning ms-1">{{ pending_deletions }}</span>{% endif %}
+          </a>
+          <ul class="dropdown-menu dropdown-menu-end">
+            {% if current_user.is_admin %}
+            <li><a class="dropdown-item" href="{{ url_for('main.settings') }}">Настройки удельных показателей</a></li>
+            <li><hr class="dropdown-divider"></li>
+            {% endif %}
+            <li>
+              <form method="post" action="{{ url_for('auth.logout') }}" class="px-3">
+                {{ csrf_field() }}
+                <button type="submit" class="btn btn-sm btn-outline-danger w-100">Выйти</button>
+              </form>
+            </li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</nav>
+
+{% if current_user.is_authenticated and not mongo_available %}
+<div class="alert alert-warning rounded-0 mb-0 border-start-0 border-end-0 py-2 px-4 small">
+  <strong>MongoDB недоступна.</strong> Снимки диагностики, история метрик и резервное копирование MongoDB временно недоступны.
+  Метрики, зависящие от телеметрии, помечены как «неполные данные». Запустите MongoDB:
+  <code>brew services start mongodb-community</code>.
+</div>
+{% endif %}
+
+<main class="flex-grow-1">
+  <div class="container-fluid px-4 py-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="mb-3">
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category if category != 'message' else 'info' }} alert-dismissible fade show mb-2" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Закрыть"></button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+<footer class="border-top bg-light py-3 mt-auto">
+  <div class="container-fluid px-4 d-flex flex-wrap justify-content-between small text-muted">
+    <span>Курсовая работа · «Экология данных» · Финансовый университет при Правительстве РФ</span>
+    <span>Глущенко Даниил Витальевич, группа ИД23-2 · 2026</span>
+  </div>
+</footer>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

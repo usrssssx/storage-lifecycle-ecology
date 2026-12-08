@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, empty_state, maint_badge with context %}
+{% block title %}Работы и обслуживание{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Работы и техническое обслуживание</h1>
+    <div class="text-muted small">Всего записей: {{ pagination.total }}</div>
+  </div>
+  <a class="btn btn-success btn-sm" href="{{ url_for('maintenance.create') }}">+ Запланировать работу</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label" for="q">Поиск по активу</label>
+        <input class="form-control form-control-sm" id="q" name="q" value="{{ filters.get('q', '') }}" placeholder="инвентарный номер, модель, компонент">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="status">Статус</label>
+        <select class="form-select form-select-sm" id="status" name="status">
+          <option value="">Все</option>
+          {% for key, title in enums.MAINTENANCE_STATUSES.items() %}
+          <option value="{{ key }}" {% if filters.get('status') == key %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-success btn-sm" type="submit">Применить</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Актив</th><th>Тип работы</th><th>Плановая дата</th><th>Выполнено</th><th>Стоимость</th><th>Статус</th><th></th></tr></thead>
+      <tbody>
+        {% for record in pagination.items %}
+        <tr>
+          <td>
+            <a href="{{ url_for('assets.asset_detail', asset_id=record.asset_id) }}">{{ record.asset.inventory_number }}</a>
+            <div class="small text-muted">{{ record.asset.vendor_model or '—' }}</div>
+          </td>
+          <td>{{ record.service_type_title }}{% if record.replaced_component %}<div class="small text-muted">{{ record.replaced_component }}</div>{% endif %}</td>
+          <td class="small">{{ record.planned_at | d }}</td>
+          <td class="small">{{ record.completed_at | d }}</td>
+          <td class="small">{{ record.cost_rub | money }}</td>
+          <td>{{ maint_badge(record.status) }}</td>
+          <td class="text-end text-nowrap">
+            {% if record.status == 'planned' %}
+            <form method="post" action="{{ url_for('maintenance.complete', record_id=record.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-success" type="submit">Выполнено</button>
+            </form>
+            {% endif %}
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('maintenance.edit', record_id=record.id) }}">Изменить</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">{{ empty_state('Записи обслуживания не найдены') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <div class="small text-muted">Страница {{ pagination.page }} из {{ pagination.pages }}</div>
+    {{ pager(pagination) }}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

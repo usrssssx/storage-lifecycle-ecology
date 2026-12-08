@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, status_badge, maint_badge, request_badge with context %}
+{% block title %}{{ asset.inventory_number }} · карточка актива{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+  <div>
+    <div class="text-muted small mb-1">
+      <a class="text-decoration-none" href="{{ url_for('assets.list_assets') }}">Реестр</a> / {{ asset.inventory_number }}
+    </div>
+    <h1 class="h4 mb-1">{{ asset.vendor_model or 'Актив' }} · {{ asset.inventory_number }}</h1>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      {{ status_badge(asset.status) }}
+      {% if asset.is_archived %}<span class="badge text-bg-secondary">в архиве с {{ asset.archived_at | d }}</span>{% endif %}
+      {% if asset.parent %}<span class="badge text-bg-light border">родитель: {{ asset.parent.inventory_number }}</span>{% endif %}
+      {% if pending_request %}<span class="badge text-bg-warning">заявка на удаление №{{ pending_request.id }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('assets.edit_asset', asset_id=asset.id) }}">Изменить</a>
+    <form method="post" action="{{ url_for('assets.archive_asset', asset_id=asset.id) }}">
+      {{ csrf_field() }}
+      <button type="submit" class="btn btn-outline-secondary btn-sm">{{ 'Вернуть из архива' if asset.is_archived else 'В архив' }}</button>
+    </form>
+    {% if not pending_request %}
+    <form method="post" action="{{ url_for('retention.request_deletion', asset_id=asset.id) }}">
+      {{ csrf_field() }}
+      <input type="hidden" name="reason" value="Заявка инженера из карточки актива">
+      <button type="submit" class="btn btn-outline-warning btn-sm">Заявка на удаление</button>
+    </form>
+    {% endif %}
+    {% if current_user.is_admin %}
+    <button class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#deleteModal">Удалить</button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="card mb-3">
+      <div class="card-header">Реквизиты актива</div>
+      <div class="card-body">
+        <div class="row g-3 small">
+          <div class="col-md-4"><div class="text-muted">Инвентарный номер</div><div class="fw-semibold">{{ asset.inventory_number }}</div></div>
+          <div class="col-md-4"><div class="text-muted">Серийный номер</div><div class="fw-semibold">{{ asset.serial_number or '— не заполнен —' }}</div></div>
+          <div class="col-md-4"><div class="text-muted">Тип</div><div class="fw-semibold">{{ asset.type.name if asset.type else '—' }} {% if asset.type %}<span class="text-muted">({{ asset.type.code }})</span>{% endif %}</div></div>
+          <div class="col-md-4"><div class="text-muted">Площадка / стойка</div><div class="fw-semibold">{{ asset.location.name if asset.location else '—' }}{% if asset.location and asset.location.rack_code %} · {{ asset.location.rack_code }}{% endif %}</div></div>
+          <div class="col-md-4"><div class="text-muted">Ёмкость / занято</div><div class="fw-semibold">{{ asset.capacity_tb | tb }} / {{ asset.used_tb | tb }} ({{ asset.fill_ratio | pct }})</div></div>
+          <div class="col-md-4"><div class="text-muted">Стоимость приобретения</div><div class="fw-semibold">{{ asset.purchase_cost_rub | money }}</div></div>
+          <div class="col-md-4"><div class="text-muted">Ввод в эксплуатацию</div><div class="fw-semibold">{{ asset.commissioned_at | d }} <span class="text-muted">({{ asset.age_days }} дн.)</span></div></div>
+          <div class="col-md-4"><div class="text-muted">Гарантия до</div><div class="fw-semibold">{{ asset.warranty_until | d }} {% if asset.warranty_expired %}<span class="badge text-bg-danger">истекла</span>{% endif %}</div></div>
+          <div class="col-md-4"><div class="text-muted">Нормативный срок</div><div class="fw-semibold">{{ asset.type.normative_life_months if asset.type else '—' }} мес. {% if asset.life_exhausted %}<span class="badge text-bg-danger">выработан</span>{% endif %}</div></div>
+          <div class="col-md-4"><div class="text-muted">Владелец данных</div><div class="fw-semibold">{{ asset.owner or '—' }}</div></div>
+          <div class="col-md-4"><div class="text-muted">Контакт владельца</div><div class="fw-semibold">{{ contact or '—' }}</div></div>
+          <div class="col-md-4"><div class="text-muted">Последнее обращение</div><div class="fw-semibold">{{ asset.last_seen_at | dt }}</div></div>
+          <div class="col-md-12">
+            <div class="text-muted">Контрольная сумма SHA-256</div>
+            <div class="code-badge">{{ asset.checksum_sha256 or 'не рассчитана (метрика качества Q4)' }}</div>
+          </div>
+          {% if asset.notes %}<div class="col-12"><div class="text-muted">Примечание</div><div>{{ asset.notes }}</div></div>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>События жизненного цикла ({{ asset.events|length }})</span>
+        <button class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#eventModal">+ Событие</button>
+      </div>
+      <div class="card-body">
+        {% if asset.events %}
+        <div class="timeline">
+          {% for event in asset.events[:12] %}
+          <div class="timeline-item">
+            <div class="d-flex justify-content-between flex-wrap gap-1">
+              <div>
+                <span class="fw-semibold">{{ event.type_title }}</span>
+                <span class="text-muted small ms-2">{{ event.event_at | dt }}</span>
+              </div>
+              <div class="small text-muted">
+                {% if event.downtime_hours %}простой {{ event.downtime_hours }} ч{% endif %}
+                {% if event.cost_rub %} · {{ event.cost_rub | money }}{% endif %}
+              </div>
+            </div>
+            <div class="small">{{ event.details or '—' }}</div>
+            <div class="help-text">Автор: {{ event.user.full_name if event.user else '—' }}
+              · <a href="{{ url_for('assets.edit_event', event_id=event.id) }}">изменить</a>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% if asset.events|length > 12 %}<a class="small" href="{{ url_for('assets.list_events', q=asset.inventory_number) }}">Все события актива</a>{% endif %}
+        {% else %}
+        <div class="text-muted small">События не зафиксированы. Для метрик актуальности отсутствие событий трактуется как отсутствие обращений.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Работы и обслуживание ({{ asset.maintenance|length }})</span>
+        <a class="btn btn-sm btn-outline-success" href="{{ url_for('maintenance.create', asset_id=asset.id) }}">+ Запланировать</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle">
+          <thead><tr><th>Тип</th><th>План</th><th>Выполнено</th><th>Стоимость</th><th>Статус</th><th></th></tr></thead>
+          <tbody>
+            {% for record in asset.maintenance[:8] %}
+            <tr>
+              <td>{{ record.service_type_title }}{% if record.replaced_component %}<div class="small text-muted">{{ record.replaced_component }}</div>{% endif %}</td>
+              <td class="small">{{ record.planned_at | d }}</td>
+              <td class="small">{{ record.completed_at | d }}</td>
+              <td class="small">{{ record.cost_rub | money }}</td>
+              <td>{{ maint_badge(record.status) }}</td>
+              <td class="text-end"><a class="small" href="{{ url_for('maintenance.edit', record_id=record.id) }}">изменить</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-muted small">Записей обслуживания нет.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Диагностика (MongoDB · telemetry_results)</div>
+      <div class="card-body">
+        {% if telemetry %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Дата</th><th>Ёмкость / занято</th><th>SMART</th><th>Износ</th><th>Простой</th><th>Риск</th></tr></thead>
+            <tbody>
+              {% for doc in telemetry[:8] %}
+              <tr>
+                <td class="small">{{ doc.captured_at | dt }}</td>
+                <td class="small">{{ doc.capacity.usable_tb if doc.capacity else '—' }} / {{ doc.capacity.used_tb if doc.capacity else '—' }} ТБ</td>
+                <td class="small">{{ doc.health.smart_alerts if doc.health else '—' }}</td>
+                <td class="small">{{ (doc.health.wear_used if doc.health else None) | pct(0) }}</td>
+                <td class="small">{{ doc.availability.downtime_hours if doc.availability else '—' }} ч</td>
+                <td class="small">{{ '%.3f'|format(doc.risk_index) if doc.risk_index is not none else '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info mb-0 small">
+          Снимков диагностики нет. Индекс риска R и часть метрик избыточности помечены как <strong>«неполные данные»</strong> —
+          это не нулевой риск. Загрузите снимки на странице «Импорт».
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="card mb-3">
+      <div class="card-header">Индекс риска эксплуатации R</div>
+      <div class="card-body text-center">
+        {% if risk is not none %}
+        {% set color = 'success' if risk < 0.3 else ('warning' if risk < 0.6 else 'danger') %}
+        <div class="display-5 fw-bold text-{{ color }}">{{ '%.3f'|format(risk) }}</div>
+        <div class="progress my-2" style="height: 8px;"><div class="progress-bar bg-{{ color }}" style="width: {{ (risk * 100)|round(1) }}%"></div></div>
+        <div class="help-text">R = 0,35·U + 0,25·A + 0,25·F + 0,15·D<br>U — заполнение, A — ресурс, F — SMART, D — простой</div>
+        {% else %}
+        <div class="display-5 fw-bold text-muted">—</div>
+        <div class="alert alert-warning small mt-2 mb-0">Неполные данные: нет снимка диагностики. Пропуск не считается нулевым риском.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-header">Иерархия</div>
+      <div class="card-body small">
+        <div class="mb-2"><span class="text-muted">Родитель:</span>
+          {% if asset.parent %}<a href="{{ url_for('assets.asset_detail', asset_id=asset.parent.id) }}">{{ asset.parent.inventory_number }}</a>{% else %}—{% endif %}
+        </div>
+        <div class="text-muted mb-1">Дочерние компоненты ({{ asset.children|length }}):</div>
+        {% if asset.children %}
+        <ul class="list-unstyled mb-0">
+          {% for child in asset.children %}
+          <li class="border-bottom py-1 d-flex justify-content-between">
+            <a href="{{ url_for('assets.asset_detail', asset_id=child.id) }}">{{ child.inventory_number }}</a>
+            <span class="text-muted">{{ child.type.name if child.type else '—' }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}<div class="text-muted">Нет дочерних активов.</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Журнал изменений актива</div>
+      <div class="card-body small">
+        {% for entry in audit_entries %}
+        <div class="border-bottom py-1">
+          <div class="d-flex justify-content-between"><span class="fw-semibold">{{ entry.action_title }}</span><span class="text-muted">{{ entry.timestamp | dt }}</span></div>
+          <div class="text-muted">{{ entry.user.full_name if entry.user else 'система' }}{% if entry.ip_address %} · {{ entry.ip_address }}{% endif %}</div>
+        </div>
+        {% else %}
+        <div class="text-muted">Записей нет.</div>
+        {% endfor %}
+        {% if current_user.is_admin %}
+        <a class="small d-block mt-2" href="{{ url_for('admin.audit', entity_type='asset', q=asset.inventory_number) }}">Все записи журнала</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="eventModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('assets.create_event', asset_id=asset.id) }}">
+        {{ csrf_field() }}
+        <div class="modal-header"><h5 class="modal-title">Новое событие жизненного цикла</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label required" for="event_type">Тип события</label>
+            <select class="form-select" id="event_type" name="event_type" required>
+              {% for key, title in enums.EVENT_TYPES.items() %}<option value="{{ key }}">{{ title }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label required" for="event_at">Дата</label>
+            <input type="date" class="form-control" id="event_at" name="event_at" required value="{{ today.isoformat() }}">
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6"><label class="form-label" for="downtime_hours">Простой, ч</label><input type="number" step="0.1" min="0" class="form-control" id="downtime_hours" name="downtime_hours" value="0"></div>
+            <div class="col-6"><label class="form-label" for="cost_rub">Затраты, ₽</label><input type="number" step="0.01" min="0" class="form-control" id="cost_rub" name="cost_rub" value="0"></div>
+          </div>
+          <div class="mb-0"><label class="form-label" for="details">Описание</label><textarea class="form-control" id="details" name="details" rows="2"></textarea></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-success">Добавить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if current_user.is_admin %}
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('assets.delete_asset', asset_id=asset.id) }}">
+        {{ csrf_field() }}
+        <div class="modal-header"><h5 class="modal-title">Удаление актива</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>
+        <div class="modal-body">
+          <p class="small">Актив будет помечен как удалённый (tombstone), снимки телеметрии удалены из MongoDB, запись сохранена в журнале. Для регламентного удаления используйте retention с подтверждением безопасной очистки.</p>
+          <label class="form-label" for="reason">Причина</label>
+          <input class="form-control" id="reason" name="reason" value="Удаление администратором">
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-danger">Удалить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

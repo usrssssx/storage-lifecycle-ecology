@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Страница не найдена{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <div class="display-1 fw-bold text-success">404</div>
+  <h1 class="h4 mb-2">Страница не найдена</h1>
+  <p class="text-muted mb-4">
+    Запрошенный адрес не существует или объект был удалён. Проверьте ссылку либо вернитесь на дашборд.
+  </p>
+  <a class="btn btn-success" href="{{ url_for('main.dashboard') if current_user.is_authenticated else url_for('auth.login') }}">На главную</a>
+</div>
+{% endblock %}

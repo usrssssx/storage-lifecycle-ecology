@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Площадки{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Площадки и размещение</h1>
+    <div class="text-muted small">Всего площадок: {{ items|length }} · управление доступно только администратору</div>
+  </div>
+  {% if current_user.is_admin %}
+  <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#newLocationModal">+ Площадка</button>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Название</th><th>Стойка/зона</th><th>Адрес</th><th>Активов</th><th>Ёмкость</th><th>Описание</th><th></th></tr></thead>
+      <tbody>
+        {% for location in items %}
+        <tr>
+          <td class="fw-semibold">{{ location.name }}</td>
+          <td>{{ location.rack_code or '—' }}</td>
+          <td class="small">{{ location.address or '—' }}</td>
+          <td>{{ location.assets_count }}</td>
+          <td class="small">{{ location.total_capacity_tb | tb }}</td>
+          <td class="small text-muted">{{ location.description or '—' }}</td>
+          <td class="text-end text-nowrap">
+            {% if current_user.is_admin %}
+            <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editLocation{{ location.id }}">Изменить</button>
+            <form method="post" action="{{ url_for('dictionaries.delete_location', location_id=location.id) }}" class="d-inline" onsubmit="return confirm('Удалить площадку?');">
+              {{ csrf_field() }}
+              <button class="btn btn-sm btn-outline-danger" type="submit">Удалить</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">Площадки не заданы.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if current_user.is_admin %}
+{% for location in items %}
+<div class="modal fade" id="editLocation{{ location.id }}" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('dictionaries.update_location', location_id=location.id) }}">
+        {{ csrf_field() }}
+        <div class="modal-header"><h5 class="modal-title">Площадка: {{ location.name }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label required">Название</label><input class="form-control" name="name" required value="{{ location.name }}"></div>
+          <div class="mb-3"><label class="form-label">Стойка/зона</label><input class="form-control" name="rack_code" value="{{ location.rack_code or '' }}"></div>
+          <div class="mb-3"><label class="form-label">Адрес</label><input class="form-control" name="address" value="{{ location.address or '' }}"></div>
+          <div class="mb-0"><label class="form-label">Описание</label><textarea class="form-control" name="description" rows="2">{{ location.description or '' }}</textarea></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-success">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<div class="modal fade" id="newLocationModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('dictionaries.create_location') }}">
+        {{ csrf_field() }}
+        <div class="modal-header"><h5 class="modal-title">Новая площадка</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label required">Название</label><input class="form-control" name="name" required></div>
+          <div class="mb-3"><label class="form-label">Стойка/зона</label><input class="form-control" name="rack_code"></div>
+          <div class="mb-3"><label class="form-label">Адрес</label><input class="form-control" name="address"></div>
+          <div class="mb-0"><label class="form-label">Описание</label><textarea class="form-control" name="description" rows="2"></textarea></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-success">Создать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

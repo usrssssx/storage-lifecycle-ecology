@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Об авторе{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-body text-center p-4">
+        <div class="rounded-circle bg-success text-white d-inline-flex align-items-center justify-content-center mb-3" style="width: 110px; height: 110px; font-size: 2.4rem; font-weight: 700;">ДГ</div>
+        <h1 class="h4 mb-1">{{ author.name }}</h1>
+        <div class="text-muted mb-3">Студент группы {{ author.group }}</div>
+        <div class="d-grid gap-2 text-start small">
+          <div><span class="text-muted">Вуз:</span> {{ author.university }}</div>
+          <div><span class="text-muted">Факультет:</span> {{ author.faculty }}</div>
+          <div><span class="text-muted">Дисциплина:</span> {{ author.discipline }}</div>
+          <div><span class="text-muted">Научный руководитель:</span> {{ author.supervisor }}</div>
+          <div><span class="text-muted">E-mail:</span> {{ author.email }}</div>
+          <div><span class="text-muted">Telegram:</span> {{ author.telegram }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header">О проекте</div>
+      <div class="card-body">
+        <p>
+          Тема курсовой работы — «Система учёта жизненного цикла оборудования хранения промышленного
+          предприятия». Работа выполнена по дисциплине «Экология данных» и посвящена количественной
+          оценке экологичности (токсичности) данных реестра оборудования хранения: избыточности,
+          неактуальности, неполноты и нарушений правил предметной области.
+        </p>
+        <p class="mb-0">
+          Реализовано веб-приложение на Python (Flask, SQLAlchemy/SQLite, PyMongo/MongoDB, Jinja2,
+          Bootstrap 5, Chart.js) с авторизацией и ролями, учётом активов и иерархии СХД, журналом
+          аудита, импортом CSV/JSON, расчётом четырёх групп метрик и интегрального индекса E,
+          retention-политиками, безопасным удалением и резервным копированием с проверкой SHA-256.
+        </p>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header">Опыт и использованные технологии</div>
+      <div class="card-body">
+        <p>{{ author.experience }}</p>
+        <div class="d-flex flex-wrap gap-2">
+          {% for tech in ['Python 3.11', 'Flask', 'SQLAlchemy', 'SQLite', 'MongoDB', 'PyMongo', 'Jinja2', 'Bootstrap 5', 'Chart.js', 'Flask-Login', 'Flask-WTF', 'Werkzeug', 'cryptography/Fernet', 'pytest', 'Git'] %}
+          <span class="badge text-bg-light border">{{ tech }}</span>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-6">
+        <div class="card h-100">
+          <div class="card-header">Сроки работы</div>
+          <div class="card-body">
+            <div class="d-flex justify-content-between border-bottom py-2"><span class="text-muted">Начало работы</span><strong>{{ author.start }}</strong></div>
+            <div class="d-flex justify-content-between py-2"><span class="text-muted">Завершение работы</span><strong>{{ author.finish }}</strong></div>
+            <div class="help-text mt-2">Разработка велась поэтапно с фиксацией истории в Git.</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card h-100">
+          <div class="card-header">Система в цифрах</div>
+          <div class="card-body">
+            <div class="d-flex justify-content-between border-bottom py-2"><span class="text-muted">Активов в реестре</span><strong>{{ stats.assets }}</strong></div>
+            <div class="d-flex justify-content-between border-bottom py-2"><span class="text-muted">Снимков диагностики</span><strong>{{ stats.telemetry }}</strong></div>
+            <div class="d-flex justify-content-between py-2"><span class="text-muted">Групп метрик</span><strong>4 + интегральный индекс</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

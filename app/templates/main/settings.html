@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Настройки удельных показателей{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">Настройки удельных показателей</h1>
+    <div class="text-muted small">Значения используются для расчёта стоимости хранения, энергопотребления и порогов метрик.</div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card">
+      <div class="card-header">Параметры расчёта</div>
+      <div class="card-body">
+        <form method="post" action="{{ url_for('main.settings') }}">
+          {{ csrf_field() }}
+          {% for row in settings %}
+          <div class="mb-3">
+            <label class="form-label" for="setting-{{ row.key }}">{{ row.title }}</label>
+            <input type="text" inputmode="decimal" class="form-control" id="setting-{{ row.key }}" name="{{ row.key }}" value="{{ row.value }}" required>
+            {% if row.description %}<div class="help-text">{{ row.description }}</div>{% endif %}
+          </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-success">Сохранить настройки</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card">
+      <div class="card-header">Как это используется</div>
+      <div class="card-body small">
+        <p><strong>Стоимость хранения:</strong> C = V × cost_per_tb_month_rub, где V — суммарная ёмкость реестра (ТБ). Годовая стоимость — C × 12.</p>
+        <p><strong>Энергопотребление:</strong> kWh = V × kwh_per_tb_year.</p>
+        <p><strong>Доля избыточных данных:</strong> ёмкость дубликатов и версий + оценка объёма повторных снимков телеметрии.</p>
+        <p><strong>Неактуальные данные:</strong> ёмкость активов без обращений более <code>dark_data_days</code> дней, не вошедших в избыточные.</p>
+        <p class="mb-0"><strong>Порог «тёмных данных»</strong> используется в метриках актуальности и retention. Изменение настроек немедленно влияет на дашборд и отчёты.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

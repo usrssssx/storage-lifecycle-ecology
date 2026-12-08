@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, empty_state with context %}
+{% block title %}Журнал аудита{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Журнал аудита</h1>
+    <div class="text-muted small">Пользователь, время, характер изменения, старые и новые значения · всего записей: {{ pagination.total }}</div>
+  </div>
+  <a class="btn btn-outline-success btn-sm" href="{{ url_for('admin.export_audit', **request.args.to_dict()) }}">Экспорт CSV</a>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="action">Действие</label>
+        <select class="form-select form-select-sm" id="action" name="action">
+          <option value="">Все</option>
+          {% for action in actions %}<option value="{{ action }}" {% if filters.get('action') == action %}selected{% endif %}>{{ action }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="entity_type">Сущность</label>
+        <select class="form-select form-select-sm" id="entity_type" name="entity_type">
+          <option value="">Все</option>
+          {% for entity in ['asset', 'event', 'maintenance', 'user', 'location', 'type', 'deletion_request', 'retention_rule', 'setting', 'backup', 'telemetry'] %}
+          <option value="{{ entity }}" {% if filters.get('entity_type') == entity %}selected{% endif %}>{{ entity }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="user_id">Пользователь</label>
+        <select class="form-select form-select-sm" id="user_id" name="user_id">
+          <option value="">Все</option>
+          {% for user in users %}<option value="{{ user.id }}" {% if filters.get('user_id')|int == user.id %}selected{% endif %}>{{ user.full_name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="date_from">С даты</label>
+        <input type="date" class="form-control form-control-sm" id="date_from" name="date_from" value="{{ filters.get('date_from', '') }}">
+      </div>
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="q">Поиск</label>
+        <input class="form-control form-control-sm" id="q" name="q" value="{{ filters.get('q', '') }}" placeholder="фрагмент деталей">
+      </div>
+      <div class="col-lg-2 col-md-4 d-flex gap-1">
+        <button class="btn btn-success btn-sm" type="submit">Фильтр</button>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('admin.audit') }}">Сброс</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Время</th><th>Пользователь</th><th>Действие</th><th>Сущность</th><th>ID</th><th>Изменения / детали</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for entry in pagination.items %}
+        {% set details = entry.details | json_loads %}
+        <tr>
+          <td class="small text-nowrap">{{ entry.timestamp | dt }}</td>
+          <td class="small">
+            {% if entry.user %}{{ entry.user.full_name }}<div class="text-muted">{{ entry.user.email }}</div>{% else %}<span class="text-muted">система</span>{% endif %}
+          </td>
+          <td><span class="badge text-bg-light border">{{ entry.action_title }}</span></td>
+          <td class="small">{{ entry.entity_type or '—' }}</td>
+          <td class="small">{{ entry.entity_id or '—' }}</td>
+          <td class="small" style="max-width: 520px;">
+            {% if details %}
+            <details>
+              <summary class="text-muted">Показать JSON ({{ details|length }} ключ.)</summary>
+              <pre class="small bg-light p-2 rounded mt-1 mb-0" style="max-height: 220px; overflow: auto;">{{ details | tojson(indent=1) }}</pre>
+            </details>
+            {% else %}<span class="text-muted">—</span>{% endif %}
+          </td>
+          <td class="small text-muted">{{ entry.ip_address or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">{{ empty_state('Записи журнала не найдены') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <div class="small text-muted">Страница {{ pagination.page }} из {{ pagination.pages }}</div>
+    {{ pager(pagination) }}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, empty_state with context %}
+{% block title %}События жизненного цикла{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">События жизненного цикла</h1>
+    <div class="text-muted small">Всего записей: {{ pagination.total }}</div>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label" for="q">Поиск по активу или описанию</label>
+        <input class="form-control form-control-sm" id="q" name="q" value="{{ filters.get('q', '') }}" placeholder="INV-0001, модель, текст">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="event_type">Тип события</label>
+        <select class="form-select form-select-sm" id="event_type" name="event_type">
+          <option value="">Все</option>
+          {% for key, title in enums.EVENT_TYPES.items() %}
+          <option value="{{ key }}" {% if filters.get('event_type') == key %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2"><button class="btn btn-success btn-sm" type="submit">Применить</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Дата</th><th>Актив</th><th>Тип</th><th>Простой</th><th>Затраты</th><th>Описание</th><th>Автор</th></tr></thead>
+      <tbody>
+        {% for event in pagination.items %}
+        <tr>
+          <td class="small text-nowrap">{{ event.event_at | dt }}</td>
+          <td><a href="{{ url_for('assets.asset_detail', asset_id=event.asset_id) }}">{{ event.asset.inventory_number }}</a>
+            <div class="small text-muted">{{ event.asset.vendor_model or '—' }}</div></td>
+          <td><span class="badge text-bg-light border">{{ event.type_title }}</span></td>
+          <td class="small">{{ event.downtime_hours }} ч</td>
+          <td class="small">{{ event.cost_rub | money }}</td>
+          <td class="small">{{ event.details or '—' }}</td>
+          <td class="small">{{ event.user.full_name if event.user else '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7">{{ empty_state('События не найдены') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <div class="small text-muted">Страница {{ pagination.page }} из {{ pagination.pages }}</div>
+    {{ pager(pagination) }}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

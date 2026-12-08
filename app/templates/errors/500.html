@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Внутренняя ошибка{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <div class="display-1 fw-bold text-danger">500</div>
+  <h1 class="h4 mb-2">Внутренняя ошибка сервера</h1>
+  <p class="text-muted mb-4">
+    Операция не выполнена. Данные не изменены; ошибка записана в журнал приложения.
+    Попробуйте повторить действие или обратитесь к администратору.
+  </p>
+  <a class="btn btn-success" href="{{ url_for('main.dashboard') if current_user.is_authenticated else url_for('auth.login') }}">На главную</a>
+</div>
+{% endblock %}

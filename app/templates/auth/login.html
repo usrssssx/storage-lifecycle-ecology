@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Вход · Система учёта жизненного цикла оборудования хранения{% endblock %}
+
+{% block content %}
+<div class="hero-login">
+  <div class="row g-4 align-items-stretch justify-content-center w-100">
+    <div class="col-lg-5 col-xl-4">
+      <div class="card login-card mx-auto">
+        <div class="card-body p-4 p-lg-5">
+          <div class="d-flex align-items-center gap-2 mb-3">
+            <span class="brand-mark">Э</span>
+            <div>
+              <h1 class="h5 mb-0">Вход в систему</h1>
+              <div class="help-text">Экология данных · учёт жизненного цикла СХД</div>
+            </div>
+          </div>
+          <form method="post" action="{{ url_for('auth.login') }}" novalidate>
+            {{ csrf_field() }}
+            <div class="mb-3">
+              <label class="form-label" for="email">Электронная почта</label>
+              <input type="email" class="form-control" id="email" name="email" value="{{ email }}" required autofocus autocomplete="username">
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="password">Пароль</label>
+              <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
+            </div>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="remember" name="remember">
+              <label class="form-check-label small" for="remember">Запомнить меня</label>
+            </div>
+            <button type="submit" class="btn btn-success w-100">Войти</button>
+          </form>
+          <hr class="my-4">
+          <div class="small text-muted">
+            <div class="fw-semibold text-dark mb-1">Демонстрационные учётные записи</div>
+            <div><code>engineer@storage.local</code> / <code>Engineer123!</code> — инженер СХД</div>
+            <div><code>admin@storage.local</code> / <code>Admin123!</code> — администратор</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7 col-xl-6">
+      <div class="login-side h-100 p-4 p-lg-5 d-flex flex-column justify-content-center">
+        <h2 class="h3 fw-bold mb-3">Система учёта жизненного цикла оборудования хранения промышленного предприятия</h2>
+        <p class="mb-4 opacity-75">
+          Веб-приложение для инвентаризации СХД, NAS, серверов хранения, дисков и компонентов,
+          учёта событий жизненного цикла и обслуживания, импорта реестра CSV/JSON и диагностики
+          в MongoDB. Ключевая задача — количественная оценка <strong>экологичности (токсичности)
+          данных реестра</strong> по четырём группам метрик и интегральному индексу E.
+        </p>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.1)">
+              <div class="fw-semibold mb-1">Учёт и аудит</div>
+              <div class="small opacity-75">Карточки активов, иерархия СХД → диски, журнал всех изменений с пользователем и временем.</div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.1)">
+              <div class="fw-semibold mb-1">Экология данных</div>
+              <div class="small opacity-75">Объём, избыточность, актуальность, качество; индекс E, анализ чувствительности весов.</div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.1)">
+              <div class="fw-semibold mb-1">Жизненный цикл</div>
+              <div class="small opacity-75">Retention-правила, автоархив, безопасное удаление с подтверждением и записью в журнал.</div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="p-3 rounded-3" style="background: rgba(255,255,255,0.1)">
+              <div class="fw-semibold mb-1">Надёжность</div>
+              <div class="small opacity-75">Резервное копирование, SHA-256, восстановление, работа при недоступной MongoDB.</div>
+            </div>
+          </div>
+        </div>
+        <div class="small opacity-50 mt-4">
+          Доступ к функциям системы возможен только после авторизации. Гостю доступна только эта страница.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

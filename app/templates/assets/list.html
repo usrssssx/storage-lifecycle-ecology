@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, pager, sort_header, empty_state with context %}
+{% block title %}Реестр оборудования{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Реестр оборудования хранения</h1>
+    <div class="text-muted small">Найдено записей: {{ pagination.total }} · сортировка: <code>{{ sort_raw }}{% if sort2 %}, {{ sort2 }}{% endif %}</code></div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('dictionaries.types') }}">Типы</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('dictionaries.locations') }}">Площадки</a>
+    <a class="btn btn-success btn-sm" href="{{ url_for('assets.new_asset') }}">+ Добавить актив</a>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-body py-3">
+    <form method="get" action="{{ url_for('assets.list_assets') }}" class="row g-2 align-items-end">
+      <div class="col-lg-3 col-md-6">
+        <label class="form-label" for="q">Поиск</label>
+        <input type="search" class="form-control form-control-sm" id="q" name="q" value="{{ filters.get('q', '') }}"
+               placeholder="номер, модель, серийный, площадка, владелец">
+      </div>
+      <div class="col-lg-2 col-md-3">
+        <label class="form-label" for="status">Статус</label>
+        <select class="form-select form-select-sm" id="status" name="status">
+          <option value="">Все</option>
+          {% for key, title in enums.ASSET_STATUSES.items() %}
+          <option value="{{ key }}" {% if filters.get('status') == key %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2 col-md-3">
+        <label class="form-label" for="type_id">Тип</label>
+        <select class="form-select form-select-sm" id="type_id" name="type_id">
+          <option value="">Все</option>
+          {% for t in types %}
+          <option value="{{ t.id }}" {% if filters.get('type_id')|int == t.id %}selected{% endif %}>{{ t.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-2 col-md-6">
+        <label class="form-label" for="location_id">Площадка</label>
+        <select class="form-select form-select-sm" id="location_id" name="location_id">
+          <option value="">Все</option>
+          {% for loc in locations %}
+          <option value="{{ loc.id }}" {% if filters.get('location_id')|int == loc.id %}selected{% endif %}>{{ loc.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-1 col-md-3">
+        <label class="form-label" for="min_capacity">Ёмкость от</label>
+        <input type="number" step="0.1" min="0" class="form-control form-control-sm" id="min_capacity" name="min_capacity" value="{{ filters.get('min_capacity', '') }}">
+      </div>
+      <div class="col-lg-1 col-md-3">
+        <label class="form-label" for="max_capacity">до</label>
+        <input type="number" step="0.1" min="0" class="form-control form-control-sm" id="max_capacity" name="max_capacity" value="{{ filters.get('max_capacity', '') }}">
+      </div>
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="checksum">Контрольная сумма</label>
+        <select class="form-select form-select-sm" id="checksum" name="checksum">
+          <option value="">Не важно</option>
+          <option value="yes" {% if filters.get('checksum') == 'yes' %}selected{% endif %}>есть SHA-256</option>
+          <option value="no" {% if filters.get('checksum') == 'no' %}selected{% endif %}>отсутствует</option>
+        </select>
+      </div>
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="archived">Архив</label>
+        <select class="form-select form-select-sm" id="archived" name="archived">
+          <option value="all" {% if filters.get('archived', 'all') == 'all' %}selected{% endif %}>Все</option>
+          <option value="no" {% if filters.get('archived') == 'no' %}selected{% endif %}>Без архива</option>
+          <option value="only" {% if filters.get('archived') == 'only' %}selected{% endif %}>Только архив</option>
+        </select>
+      </div>
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label" for="seen_days">Нет обращений, дней &gt;</label>
+        <input type="number" min="1" class="form-control form-control-sm" id="seen_days" name="seen_days" value="{{ filters.get('seen_days', '') }}" placeholder="180">
+      </div>
+      <div class="col-lg-3 col-md-6">
+        <label class="form-label" for="sort">Сортировка (основная)</label>
+        <select class="form-select form-select-sm" id="sort" name="sort">
+          {% for value, title in [('inventory:asc','Инвентарный № ↑'), ('inventory:desc','Инвентарный № ↓'), ('capacity:desc','Ёмкость ↓'), ('capacity:asc','Ёмкость ↑'), ('used:desc','Занято ↓'), ('commissioned:desc','Дата ввода ↓'), ('commissioned:asc','Дата ввода ↑'), ('warranty:asc','Гарантия ↑'), ('last_seen:asc','Давность обращения ↑'), ('last_seen:desc','Давность обращения ↓'), ('model:asc','Модель ↑'), ('status:asc','Статус ↑')] %}
+          <option value="{{ value }}" {% if sort_raw == value %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-3 col-md-6">
+        <label class="form-label" for="sort2">Дополнительная</label>
+        <select class="form-select form-select-sm" id="sort2" name="sort2">
+          <option value="">Нет</option>
+          {% for value, title in [('inventory:asc','Инвентарный № ↑'), ('capacity:desc','Ёмкость ↓'), ('warranty:asc','Гарантия ↑'), ('last_seen:asc','Давность обращения ↑'), ('model:asc','Модель ↑')] %}
+          <option value="{{ value }}" {% if sort2 == value %}selected{% endif %}>{{ title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-lg-12 d-flex gap-2">
+        <button type="submit" class="btn btn-success btn-sm">Применить</button>
+        <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('assets.list_assets') }}">Сбросить</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          {{ sort_header('inventory', 'Инвентарный №', sort_raw) }}
+          <th>Модель / тип</th>
+          <th>Размещение</th>
+          {{ sort_header('capacity', 'Ёмкость / занято', sort_raw) }}
+          {{ sort_header('commissioned', 'Ввод', sort_raw) }}
+          {{ sort_header('warranty', 'Гарантия', sort_raw) }}
+          {{ sort_header('last_seen', 'Последнее обращение', sort_raw) }}
+          <th>SHA-256</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for asset in assets %}
+        <tr>
+          <td>
+            <a class="fw-semibold text-decoration-none" href="{{ url_for('assets.asset_detail', asset_id=asset.id) }}">{{ asset.inventory_number }}</a>
+            <div class="small text-muted">{{ asset.serial_number or 'серийный № не заполнен' }}</div>
+            <div class="mt-1">{{ status_badge(asset.status) }}
+              {% if asset.is_archived %}<span class="badge text-bg-secondary">архив</span>{% endif %}
+            </div>
+          </td>
+          <td>
+            <div>{{ asset.vendor_model or '—' }}</div>
+            <div class="small text-muted">{{ asset.type.name if asset.type else 'тип не задан' }}</div>
+          </td>
+          <td>
+            <div>{{ asset.location.name if asset.location else '—' }}</div>
+            <div class="small text-muted">{{ asset.location.rack_code if asset.location else '' }}</div>
+          </td>
+          <td style="min-width: 130px;">
+            <div class="small">{{ asset.capacity_tb | tb }} / {{ asset.used_tb | tb }}</div>
+            <div class="progress mt-1" style="height: 6px;">
+              <div class="progress-bar {% if asset.fill_ratio > 0.9 %}bg-danger{% elif asset.fill_ratio > 0.75 %}bg-warning{% else %}bg-success{% endif %}"
+                   style="width: {{ (asset.fill_ratio * 100)|round(1) }}%"></div>
+            </div>
+            <div class="small text-muted">{{ asset.fill_ratio | pct }}</div>
+          </td>
+          <td class="small">{{ asset.commissioned_at | d }}<div class="text-muted">возраст {{ asset.age_days }} дн.</div></td>
+          <td class="small">
+            {{ asset.warranty_until | d }}
+            {% if asset.warranty_expired %}<div class="text-danger">истекла</div>{% endif %}
+            {% if asset.life_exhausted %}<div class="text-danger">ресурс выработан</div>{% endif %}
+          </td>
+          <td class="small">
+            {% if asset.last_seen_at %}
+              {{ asset.last_seen_at | dt }}
+              {% if asset.is_dark(metrics_dark_days|default(180)) %}<div class="text-warning">тёмные данные</div>{% endif %}
+            {% else %}<span class="text-muted">нет обращений</span>{% endif %}
+          </td>
+          <td>
+            {% if asset.checksum_sha256 %}
+            <span class="code-badge" title="{{ asset.checksum_sha256 }}">{{ asset.checksum_sha256[:10] }}…</span>
+            {% else %}<span class="badge text-bg-warning">нет</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <div class="btn-group btn-group-sm">
+              <a class="btn btn-outline-secondary" href="{{ url_for('assets.asset_detail', asset_id=asset.id) }}">Карточка</a>
+              <a class="btn btn-outline-secondary" href="{{ url_for('assets.edit_asset', asset_id=asset.id) }}">Изменить</a>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9">{{ empty_state('Записи не найдены', 'Измените условия поиска или добавьте актив вручную.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pagination.pages > 1 %}
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <div class="small text-muted">Страница {{ pagination.page }} из {{ pagination.pages }}</div>
+    {{ pager(pagination) }}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, empty_state, status_badge with context %}
+{% block title %}Избыточность и кандидаты на архивирование{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Избыточность данных и кандидаты на архивирование/удаление</h1>
+    <div class="text-muted small">
+      Полные дубликаты (serial + SHA-256), версии одного объекта, «тёмные данные» (&gt; {{ metrics.dark_days }} дней),
+      повторные снимки диагностики
+    </div>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('analytics.metrics') }}">Метрики и индекс E</a>
+</div>
+
+{% if not mongo_available %}
+<div class="alert alert-warning small">MongoDB недоступна: метрика доли производных снимков (R3) не рассчитана и помечена как «неполные данные».</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Дубликаты</div><div class="stat-value">{{ metrics.counts.duplicates }}</div><div class="help-text">групп: {{ metrics.counts.duplicate_groups }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Версии</div><div class="stat-value">{{ metrics.counts.versions }}</div><div class="help-text">записей одного объекта</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Тёмные данные</div><div class="stat-value text-warning">{{ metrics.counts.dark }}</div><div class="help-text">без обращений &gt; {{ metrics.dark_days }} дн.</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Повторы снимков</div><div class="stat-value">{{ metrics.counts.telemetry_duplicates }}</div><div class="help-text">из {{ metrics.counts.telemetry_total }}</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Кандидаты</div><div class="stat-value text-danger">{{ candidates|length }}</div><div class="help-text">на архив/удаление</div></div></div></div>
+  <div class="col-6 col-lg-2"><div class="card stat-card"><div class="card-body"><div class="stat-label">Высвобождается</div><div class="stat-value text-success">{{ metrics.candidates_freed_tb | tb }}</div><div class="help-text">≈ {{ (metrics.candidates_freed_tb * costs.settings.cost_per_tb_month_rub * 12) | money }}/год</div></div></div></div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header">Кандидаты на архивирование/удаление ({{ candidates|length }}) с указанием высвобождаемого объёма</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Актив</th><th>Причины</th><th>Ёмкость</th><th>Статус</th><th>Размещение</th><th></th></tr></thead>
+      <tbody>
+        {% for candidate in candidates %}
+        <tr>
+          <td>
+            <a href="{{ url_for('assets.asset_detail', asset_id=candidate.id) }}">{{ candidate.inventory_number }}</a>
+            <div class="small text-muted">{{ candidate.model }}</div>
+          </td>
+          <td>
+            {% for reason in candidate.reasons %}
+            <span class="badge text-bg-light border mb-1">{{ reason }}</span>
+            {% endfor %}
+          </td>
+          <td class="small">{{ candidate.freed_tb | tb }}</td>
+          <td><span class="badge text-bg-light border">{{ candidate.status }}</span></td>
+          <td class="small">{{ candidate.location }}</td>
+          <td class="text-end">
+            <form method="post" action="{{ url_for('retention.request_deletion', asset_id=candidate.id) }}">
+              {{ csrf_field() }}
+              <input type="hidden" name="reason" value="Кандидат на архивирование/удаление: {{ candidate.reasons|join('; ') }}">
+              <button class="btn btn-sm btn-outline-warning" type="submit">Заявка на удаление</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6">{{ empty_state('Кандидатов нет — реестр экологичен по избыточности и актуальности.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer small text-muted">
+    При иерархии «СХД → диски» объём учитывается один раз: если вся ветка попала в кандидаты,
+    берётся физическая ёмкость листовых активов, без двойного счёта. Итог: <strong>{{ metrics.candidates_freed_tb | tb }}</strong>.
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Группы полных дубликатов ({{ duplicate_groups|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Серийный номер</th><th>Инвентарные номера</th><th>SHA-256</th></tr></thead>
+          <tbody>
+            {% for group in duplicate_groups %}
+            <tr>
+              <td><span class="code-badge">{{ group.serial_number }}</span></td>
+              <td class="small">{{ group.inventory_numbers|join(', ') }}</td>
+              <td><span class="code-badge" title="{{ group.checksum_sha256 }}">{{ group.checksum_sha256[:10] }}…</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted py-8">Полных дубликатов не найдено.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header">Записи-версии одного объекта ({{ version_assets|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Инвентарный №</th><th>Серийный №</th><th>Модель</th><th>Ёмкость</th><th>SHA-256</th></tr></thead>
+          <tbody>
+            {% for asset in version_assets %}
+            <tr>
+              <td><a href="{{ url_for('assets.asset_detail', asset_id=asset.id) }}">{{ asset.inventory_number }}</a></td>
+              <td class="small">{{ asset.serial_number or '—' }}</td>
+              <td class="small">{{ asset.vendor_model or '—' }}</td>
+              <td class="small">{{ asset.capacity_tb | tb }}</td>
+              <td><span class="code-badge">{{ (asset.checksum_sha256 or '—')[:8] }}…</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">Версий не найдено.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-4">
+  <div class="card-header">«Тёмные данные» — активы без обращений более {{ metrics.dark_days }} дней ({{ dark_assets|length }})</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead><tr><th>Актив</th><th>Модель</th><th>Площадка</th><th>Ёмкость</th><th>Последнее обращение</th><th>Статус</th></tr></thead>
+      <tbody>
+        {% for row in dark_assets %}
+        <tr>
+          <td><a href="{{ url_for('assets.asset_detail', asset_id=row.asset.id) }}">{{ row.asset.inventory_number }}</a></td>
+          <td class="small">{{ row.asset.vendor_model or '—' }}</td>
+          <td class="small">{{ row.asset.location.name if row.asset.location else '—' }}</td>
+          <td class="small">{{ row.asset.capacity_tb | tb }}</td>
+          <td class="small">{{ row.last_seen | dt }}</td>
+          <td>{{ status_badge(row.asset.status) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">«Тёмных данных» не обнаружено.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

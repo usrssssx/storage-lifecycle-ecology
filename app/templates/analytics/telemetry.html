@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty_state with context %}
+{% block title %}Диагностика оборудования{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Снимки диагностики · MongoDB</h1>
+    <div class="text-muted small">
+      Коллекция <code>telemetry_results</code> · последний снимок по каждому активу
+      {% if mongo_available %}· всего активов с диагностикой: {{ total }}{% endif %}
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('imports.index') }}">Импорт диагностики</a>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('assets.list_assets') }}">Реестр</a>
+  </div>
+</div>
+
+{% if not mongo_available %}
+<div class="alert alert-warning">
+  <strong>MongoDB недоступна.</strong> Снимки диагностики, история метрик и часть метрик избыточности недоступны.
+  Приложение продолжает работу; показатели, зависящие от телеметрии, помечены как «неполные данные».
+  Запустите сервер: <code>brew services start mongodb-community</code>.
+</div>
+{% else %}
+
+{% if warnings %}
+<div class="card mb-4 border-danger">
+  <div class="card-header text-danger">Предупреждения диагностики ({{ warnings|length }})</div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Актив</th><th>SMART</th><th>Износ</th><th>Простой</th><th>Риск R</th><th>Рекомендации</th></tr></thead>
+      <tbody>
+        {% for row in warnings %}
+        <tr>
+          <td><a href="{{ url_for('assets.asset_detail', asset_id=row.asset.id) }}">{{ row.asset.inventory_number }}</a>
+            <div class="small text-muted">{{ row.asset.vendor_model or '—' }}</div></td>
+          <td>{% if row.smart >= 2 %}<span class="badge text-bg-danger">{{ row.smart }}</span>{% else %}{{ row.smart }}{% endif %}</td>
+          <td>{{ row.wear | pct(0) }}</td>
+          <td>{{ row.downtime }} ч</td>
+          <td>{{ '%.3f'|format(row.risk) if row.risk is not none else '—' }}</td>
+          <td class="small">{{ (row.doc.recommendations or [])|join('; ') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">Последние снимки диагностики</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Актив</th><th>Дата снимка</th><th>Ёмкость / занято</th><th>SMART</th><th>Износ</th><th>Простой</th><th>Риск R</th><th>Источник</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><a href="{{ url_for('assets.asset_detail', asset_id=row.asset.id) }}">{{ row.asset.inventory_number }}</a>
+            <div class="small text-muted">{{ row.asset.vendor_model or '—' }}</div></td>
+          <td class="small text-nowrap">{{ row.doc.captured_at | dt }}</td>
+          <td class="small">{{ row.doc.capacity.usable_tb if row.doc.capacity else '—' }} / {{ row.doc.capacity.used_tb if row.doc.capacity else '—' }} ТБ</td>
+          <td>{{ row.smart }}</td>
+          <td>{{ row.wear | pct(0) }}</td>
+          <td class="small">{{ row.downtime }} ч</td>
+          <td>{{ '%.3f'|format(row.risk) if row.risk is not none else '—' }}</td>
+          <td class="small text-muted">{{ row.doc.source_file or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8">{{ empty_state('Снимков диагностики нет', 'Импортируйте CSV/JSON на странице «Импорт».') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if pages > 1 %}
+  <div class="card-footer d-flex justify-content-between align-items-center">
+    <div class="small text-muted">Страница {{ page }} из {{ pages }}</div>
+    <div class="d-flex gap-1">
+      {% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page - 1 }}">←</a>{% endif %}
+      {% if page < pages %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page + 1 }}">→</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if without_telemetry %}
+<div class="card mt-4">
+  <div class="card-header text-warning">Активы без снимков диагностики ({{ without_telemetry|length }}) — «неполные данные»</div>
+  <div class="card-body">
+    <p class="small text-muted">Для этих активов индекс риска R не рассчитывается, а метрики, зависящие от телеметрии, помечаются как неполные. Пропуск не считается нулевым риском.</p>
+    <div class="d-flex flex-wrap gap-2">
+      {% for asset in without_telemetry %}
+      <a class="badge text-bg-light border text-decoration-none" href="{{ url_for('assets.asset_detail', asset_id=asset.id) }}">{{ asset.inventory_number }}</a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Редактирование события{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-1">Редактирование события</h1>
+    <div class="text-muted small">Актив: {{ event.asset.inventory_number }} · {{ event.asset.vendor_model or '—' }}</div>
+  </div>
+  <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('assets.asset_detail', asset_id=event.asset_id) }}">Назад к активу</a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-body">
+        <form method="post" action="{{ url_for('assets.update_event', event_id=event.id) }}">
+          {{ csrf_field() }}
+          <div class="mb-3">
+            <label class="form-label required" for="event_type">Тип события</label>
+            <select class="form-select" id="event_type" name="event_type" required>
+              {% for key, title in enums.EVENT_TYPES.items() %}
+              <option value="{{ key }}" {% if event.event_type == key %}selected{% endif %}>{{ title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label required" for="event_at">Дата</label>
+            <input type="date" class="form-control" id="event_at" name="event_at" required value="{{ event.event_at.date().isoformat() }}">
+          </div>
+          <div class="row g-2 mb-3">
+            <div class="col-6"><label class="form-label" for="downtime_hours">Простой, ч</label><input type="number" step="0.1" min="0" class="form-control" id="downtime_hours" name="downtime_hours" value="{{ event.downtime_hours }}"></div>
+            <div class="col-6"><label class="form-label" for="cost_rub">Затраты, ₽</label><input type="number" step="0.01" min="0" class="form-control" id="cost_rub" name="cost_rub" value="{{ event.cost_rub }}"></div>
+          </div>
+          <div class="mb-3"><label class="form-label" for="details">Описание</label><textarea class="form-control" id="details" name="details" rows="3">{{ event.details or '' }}</textarea></div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-success">Сохранить</button>
+          </div>
+        </form>
+        <form method="post" action="{{ url_for('assets.delete_event', event_id=event.id) }}" class="mt-2"
+              onsubmit="return confirm('Удалить событие? Действие будет записано в журнал аудита.');">
+          {{ csrf_field() }}
+          <button type="submit" class="btn btn-outline-danger btn-sm">Удалить событие</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header">Служебная информация</div>
+      <div class="card-body small">
+        <div class="d-flex justify-content-between border-bottom py-1"><span class="text-muted">Создано</span><span>{{ event.created_at | dt }}</span></div>
+        <div class="d-flex justify-content-between border-bottom py-1"><span class="text-muted">Автор</span><span>{{ event.user.full_name if event.user else '—' }}</span></div>
+        <div class="d-flex justify-content-between py-1"><span class="text-muted">ID события</span><span>{{ event.id }}</span></div>
+        <p class="text-muted mt-3 mb-0">Каждое изменение фиксируется в журнале аудита с указанием пользователя, времени и старых/новых значений.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

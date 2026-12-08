@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% from "_macros.html" import metric_bar, csrf_field with context %}
+{% block title %}Дашборд · Экология данных{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Дашборд экологичности данных</h1>
+    <div class="text-muted small">
+      Срез на {{ metrics.as_of }} · активов: {{ metrics.counts.assets }} · снимков диагностики: {{ metrics.counts.telemetry_total }}
+      {% if metrics.completeness == 'partial' %}<span class="badge text-bg-warning ms-1">неполные данные</span>{% endif %}
+    </div>
+  </div>
+  <form method="post" action="{{ url_for('analytics.refresh') }}" class="d-flex gap-2">
+    {{ csrf_field() }}
+    <button class="btn btn-outline-success btn-sm" type="submit">Зафиксировать срез метрик</button>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('analytics.metrics') }}">Подробный расчёт</a>
+  </form>
+</div>
+
+{% for warning in warnings %}
+<div class="alert alert-{{ warning.level }} d-flex gap-2 align-items-start py-2">
+  <div><strong>{{ warning.title }}.</strong> {{ warning.text }}</div>
+</div>
+{% endfor %}
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-3 col-lg-4">
+    <div class="card h-100">
+      <div class="card-body text-center">
+        <div class="text-muted small text-uppercase mb-2">Интегральный индекс E</div>
+        {% set color = 'success' if metrics.E is not none and metrics.E < 0.25 else ('info' if metrics.E is not none and metrics.E < 0.45 else ('warning' if metrics.E is not none and metrics.E < 0.65 else 'danger')) %}
+        {% if metrics.E is not none %}
+        <div class="score-ring bg-{{ color }} mx-auto mb-2">{{ '%.3f'|format(metrics.E) }}</div>
+        <div class="h6 mb-1">{{ metrics.grade.title }}</div>
+        <div class="help-text">Уровень экологичности Q = 1 − E = {{ '%.3f'|format(metrics.Q) }}</div>
+        <div class="progress mt-2" style="height: 6px;">
+          <div class="progress-bar bg-{{ color }}" style="width: {{ (metrics.E * 100)|round(1) }}%"></div>
+        </div>
+        <div class="d-flex justify-content-between help-text mt-1"><span>0 — экологично</span><span>1 — токсично</span></div>
+        {% else %}
+        <div class="display-5 text-muted mb-2">—</div>
+        <div class="text-muted">Нет данных для расчёта</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-xl-9 col-lg-8">
+    <div class="row g-3">
+      {% for key in ['volume', 'redundancy', 'relevance', 'quality'] %}
+      {% set group = metrics.groups[key] %}
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 stat-card">
+          <div class="card-body">
+            <div class="stat-label">{{ group.title }}</div>
+            <div class="stat-value mb-1">{{ '%.3f'|format(group.score) if group.score is not none else '—' }}</div>
+            {{ metric_bar(group.score) }}
+            <div class="help-text mt-2">вес w = {{ metrics.weights[key] }}</div>
+            <div class="mt-2">
+              {% for m in group.metrics %}
+              <div class="d-flex justify-content-between small border-top py-1">
+                <span title="{{ m.description }}">{{ m.code }}</span>
+                <span class="text-muted">{{ '%.3f'|format(m.value) if m.value is not none else 'нет данных' }}</span>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between">
+        <span>Групповые метрики токсичности</span>
+        <span class="help-text">0 — хорошо, 1 — плохо</span>
+      </div>
+      <div class="card-body"><div class="chart-box"><canvas id="groupsChart"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-lg-3">
+    <div class="card h-100">
+      <div class="card-header">Ёмкость по типам, ТБ</div>
+      <div class="card-body"><div class="chart-box"><canvas id="typesChart"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Распределение по площадкам, ТБ</div>
+      <div class="card-body"><div class="chart-box"><canvas id="locationsChart"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Динамика объёма реестра и занятости</div>
+      <div class="card-body"><div class="chart-box"><canvas id="dynamicsChart"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header">История интегрального индекса E</div>
+      <div class="card-body">
+        {% if metrics.mongo_available and chart_json %}
+        <div class="chart-box"><canvas id="historyChart"></canvas></div>
+        <div class="help-text mt-1">Снимки рассчитываются на конец месяца; история хранится в MongoDB (metrics_history).</div>
+        {% else %}
+        <div class="text-muted small py-4 text-center">История недоступна: MongoDB не отвечает либо снимков ещё нет.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header">Стоимость хранения и энергопотребление</div>
+      <div class="card-body">
+        <div class="row g-3 text-center">
+          <div class="col-md-3">
+            <div class="stat-label">Всего, ₽/год</div>
+            <div class="fs-5 fw-bold">{{ costs.total.year_rub | money }}</div>
+            <div class="help-text">{{ costs.total_tb | tb }} · {{ costs.total.kwh_year | num(0) }} кВт·ч/год</div>
+          </div>
+          <div class="col-md-3">
+            <div class="stat-label">Избыточные, ₽/год</div>
+            <div class="fs-5 fw-bold text-warning">{{ costs.redundant.year_rub | money }}</div>
+            <div class="help-text">{{ costs.redundant_share | pct }} объёма · {{ costs.redundant.kwh_year | num(0) }} кВт·ч</div>
+          </div>
+          <div class="col-md-3">
+            <div class="stat-label">Неактуальные, ₽/год</div>
+            <div class="fs-5 fw-bold text-danger">{{ costs.stale.year_rub | money }}</div>
+            <div class="help-text">{{ costs.stale_share | pct }} объёма · {{ costs.stale.kwh_year | num(0) }} кВт·ч</div>
+          </div>
+          <div class="col-md-3">
+            <div class="stat-label">Полезные, ₽/год</div>
+            <div class="fs-5 fw-bold text-success">{{ costs.useful.year_rub | money }}</div>
+            <div class="help-text">{{ costs.useful_tb | tb }}</div>
+          </div>
+        </div>
+        <hr>
+        <div class="row g-2 small text-muted">
+          <div class="col-md-4">Удельная стоимость: <strong>{{ costs.settings.cost_per_tb_month_rub }} ₽/ТБ·мес</strong></div>
+          <div class="col-md-4">Энергопотребление: <strong>{{ costs.settings.kwh_per_tb_year }} кВт·ч/ТБ·год</strong></div>
+          <div class="col-md-4 text-md-end"><a href="{{ url_for('main.settings') if current_user.is_admin else '#' }}">Изменить удельные показатели</a></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-header">Ключевые показатели реестра</div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between border-bottom py-1"><span>Дубликаты записей</span><strong>{{ metrics.counts.duplicates }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-1"><span>Записи-версии</span><strong>{{ metrics.counts.versions }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-1"><span>«Тёмные данные» (&gt; {{ metrics.dark_days }} дн.)</span><strong class="text-warning">{{ metrics.counts.dark }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-1"><span>Пустые обязательные поля</span><strong>{{ metrics.counts.missing_required }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-1"><span>Нарушения правил</span><strong>{{ metrics.counts.violations }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-1"><span>Противоречия статусов</span><strong>{{ metrics.counts.contradictions }}</strong></div>
+        <div class="d-flex justify-content-between border-bottom py-1"><span>Кандидаты на архив/удаление</span><strong>{{ metrics.candidates|length }}</strong></div>
+        <div class="d-flex justify-content-between py-1"><span>Высвобождаемый объём</span><strong>{{ metrics.candidates_freed_tb | tb }}</strong></div>
+        {% if metrics.recommendations %}
+        <a class="btn btn-sm btn-outline-success w-100 mt-3" href="{{ url_for('analytics.metrics') }}#recommendations">Рекомендации с прогнозом эффекта</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+  const payload = {{ chart_json | replace('</', '<\\/') | safe }};
+  const palette = ['#198754', '#0dcaf0', '#ffc107', '#dc3545', '#6f42c1', '#fd7e14', '#20c997', '#6c757d', '#d63384'];
+
+  if (document.getElementById('groupsChart')) {
+    new Chart(document.getElementById('groupsChart'), {
+      type: 'bar',
+      data: {
+        labels: ['Объём', 'Избыточность', 'Актуальность', 'Качество'],
+        datasets: [{
+          label: 'Нормированная метрика (1 = максимальная токсичность)',
+          data: payload.groups.values,
+          backgroundColor: ['#198754', '#0dcaf0', '#ffc107', '#dc3545'],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, max: 1 } },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  if (document.getElementById('typesChart') && payload.types.length) {
+    new Chart(document.getElementById('typesChart'), {
+      type: 'doughnut',
+      data: {
+        labels: payload.types.map(r => r.name),
+        datasets: [{ data: payload.types.map(r => r.capacity_tb), backgroundColor: palette, borderWidth: 2 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } }
+    });
+  }
+
+  if (document.getElementById('locationsChart') && payload.locations.length) {
+    new Chart(document.getElementById('locationsChart'), {
+      type: 'bar',
+      data: {
+        labels: payload.locations.map(r => r.name.length > 22 ? r.name.slice(0, 22) + '…' : r.name),
+        datasets: [
+          { label: 'Ёмкость', data: payload.locations.map(r => r.capacity_tb), backgroundColor: '#0dcaf0' },
+          { label: 'Занято', data: payload.locations.map(r => r.used_tb), backgroundColor: '#198754' }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true } },
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+
+  if (document.getElementById('dynamicsChart')) {
+    const dyn = payload.dynamics;
+    new Chart(document.getElementById('dynamicsChart'), {
+      type: 'line',
+      data: {
+        labels: dyn.labels,
+        datasets: [
+          { label: 'Ёмкость реестра, ТБ', data: dyn.registry_capacity_tb, borderColor: '#0dcaf0', backgroundColor: 'rgba(13,202,240,0.12)', fill: true, tension: 0.3 },
+          { label: 'Занято по телеметрии, ТБ', data: dyn.telemetry_used_tb, borderColor: '#198754', backgroundColor: 'rgba(25,135,84,0.10)', fill: true, tension: 0.3 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true } },
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+
+  if (document.getElementById('historyChart')) {
+    const hist = payload.history.filter(r => r.E !== null && r.E !== undefined);
+    new Chart(document.getElementById('historyChart'), {
+      type: 'line',
+      data: {
+        labels: hist.map(r => { const d = r.date || ''; return d.length >= 7 ? d.slice(5, 7) + '.' + d.slice(0, 4) : d; }),
+        datasets: [{ label: 'E', data: hist.map(r => r.E), borderColor: '#dc3545', backgroundColor: 'rgba(220,53,69,0.12)', fill: true, tension: 0.3 }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, max: 1 } },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+</script>
+{% endblock %}

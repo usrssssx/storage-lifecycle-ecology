@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% from "_macros.html" import metric_bar, csrf_field with context %}
+{% block title %}Метрики экологичности и индекс E{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Метрики экологичности данных и интегральный индекс E</h1>
+    <div class="text-muted small">
+      Срез на {{ metrics.as_of }} · активов: {{ metrics.counts.assets }} · E = Σ w<sub>i</sub>·m<sub>i</sub>, m<sub>i</sub> ∈ [0;1], 0 — экологично, 1 — токсично
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('analytics.refresh') }}">{{ csrf_field() }}<button class="btn btn-outline-success btn-sm" type="submit">Зафиксировать срез</button></form>
+    <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('analytics.redundancy') }}">Избыточность и кандидаты</a>
+  </div>
+</div>
+
+{% if metrics.completeness != 'full' %}
+<div class="alert alert-warning small">
+  <strong>Неполные данные.</strong> Не рассчитаны метрики: {{ metrics.missing|join(', ') }}.
+  Их вес перераспределён между доступными группами, пропуски не считаются нулевым риском.
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="stat-label">Интегральный индекс</div>
+            <div class="display-5 fw-bold">{{ '%.4f'|format(metrics.E) if metrics.E is not none else '—' }}</div>
+            <span class="badge text-bg-{{ metrics.grade.css }}">{{ metrics.grade.title }}</span>
+          </div>
+          <div class="text-end small text-muted">
+            <div>Q = 1 − E</div>
+            <div class="fs-5 fw-semibold text-dark">{{ '%.4f'|format(metrics.Q) if metrics.Q is not none else '—' }}</div>
+          </div>
+        </div>
+        <hr>
+        <div class="small">
+          <div class="d-flex justify-content-between py-1"><span class="text-muted">Активов в расчёте</span><strong>{{ metrics.counts.assets }}</strong></div>
+          <div class="d-flex justify-content-between py-1"><span class="text-muted">Ёмкость реестра</span><strong>{{ metrics.groups.volume.facts.capacity_tb | tb }}</strong></div>
+          <div class="d-flex justify-content-between py-1"><span class="text-muted">Снимков диагностики</span><strong>{{ metrics.counts.telemetry_total }}</strong></div>
+          <div class="d-flex justify-content-between py-1"><span class="text-muted">Полнота данных</span><strong>{{ 'полная' if metrics.completeness == 'full' else 'неполная' }}</strong></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-8">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between">
+        <span>Веса групп и вклад в индекс</span>
+        <span class="help-text">E = Σ w<sub>i</sub>·m<sub>i</sub></span>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Группа</th><th>Вес w</th><th>Метрика m</th><th>Вклад w·m</th><th style="width: 180px;">Нормированное значение</th></tr></thead>
+            <tbody>
+              {% for key in ['volume', 'redundancy', 'relevance', 'quality'] %}
+              {% set group = metrics.groups[key] %}
+              <tr>
+                <td>{{ group.title }} <span class="text-muted small">({{ key }})</span></td>
+                <td>{{ '%.2f'|format(metrics.weights[key]) }}</td>
+                <td>{{ '%.4f'|format(group.score) if group.score is not none else '—' }}</td>
+                <td>{{ '%.4f'|format(metrics.weights[key] * group.score) if group.score is not none else '—' }}</td>
+                <td>{{ metric_bar(group.score) }}</td>
+              </tr>
+              {% endfor %}
+              <tr class="table-light">
+                <td colspan="3" class="fw-semibold">Интегральный индекс E</td>
+                <td colspan="2" class="fw-bold">{{ '%.4f'|format(metrics.E) if metrics.E is not none else '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="help-text mt-2">
+          Веса обоснованы ролью факторов: избыточность и неактуальность — основные драйверы токсичности данных
+          (по В. Г. Абашину), качество определяет доверие к реестру, объём — следствие перечисленных факторов.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for key in ['volume', 'redundancy', 'relevance', 'quality'] %}
+  {% set group = metrics.groups[key] %}
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>{{ group.title }}</span>
+        <span class="badge text-bg-light border">m = {{ '%.4f'|format(group.score) if group.score is not none else '—' }} · w = {{ metrics.weights[key] }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Код</th><th>Метрика</th><th>Значение</th><th>Исходное значение</th></tr></thead>
+          <tbody>
+            {% for m in group.metrics %}
+            <tr>
+              <td><span class="metric-code">{{ m.code }}</span></td>
+              <td>
+                <div>{{ m.title }}</div>
+                <div class="help-text">{{ m.description }}</div>
+                {% if m.note %}<div class="small text-warning">{{ m.note }}</div>{% endif %}
+              </td>
+              <td style="min-width: 150px;">{{ metric_bar(m.value) }}</td>
+              <td class="small text-muted">{{ m.raw if m.raw is not none else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer small text-muted">
+        {% if key == 'volume' %}
+        Ёмкость {{ group.facts.capacity_tb | tb }}, занято {{ group.facts.used_tb | tb }}, заполнение {{ group.facts.fill_ratio | pct }}
+        (источник: {{ group.facts.fill_source }}). Средний месячный прирост: {{ group.facts.avg_monthly_growth | pct }}.
+        {% elif key == 'redundancy' %}
+        Дубликатов: {{ group.facts.duplicates }} (групп: {{ group.facts.duplicate_groups }}), версий: {{ group.facts.versions }},
+        снимков телеметрии: {{ group.facts.telemetry_total }}, из них повторных: {{ group.facts.telemetry_duplicates }}.
+        {% elif key == 'relevance' %}
+        «Тёмных» активов: {{ group.facts.dark_count }}, средний возраст: {{ group.facts.mean_age_days }} дн.,
+        максимальный: {{ group.facts.max_age_days }} дн., с истёкшим ресурсом: {{ group.facts.expired_count }}.
+        {% else %}
+        Пустые обязательные поля: {{ group.facts.missing_ids|length }}, нарушения правил: {{ group.facts.violation_ids|length }},
+        противоречия: {{ group.facts.contradiction_ids|length }}, без SHA-256: {{ group.facts.no_checksum }}.
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="card mt-4">
+  <div class="card-header">Анализ чувствительности весов</div>
+  <div class="card-body">
+    <div class="row g-4">
+      <div class="col-lg-5">
+        <div class="chart-box"><canvas id="sensitivityChart"></canvas></div>
+        <div class="help-text mt-2">Базовый E = {{ '%.4f'|format(metrics.E) if metrics.E is not none else '—' }}. Диапазон при смене профиля весов: {{ metrics.sensitivity.range[0] }} … {{ metrics.sensitivity.range[1] }}.</div>
+      </div>
+      <div class="col-lg-7">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead><tr><th>Профиль весов</th><th>Объём</th><th>Избыт.</th><th>Актуал.</th><th>Качество</th><th>E</th><th>ΔE</th></tr></thead>
+            <tbody>
+              <tr class="table-light">
+                <td class="fw-semibold">Базовый (обоснованный)</td>
+                <td>{{ metrics.weights.volume }}</td><td>{{ metrics.weights.redundancy }}</td><td>{{ metrics.weights.relevance }}</td><td>{{ metrics.weights.quality }}</td>
+                <td class="fw-bold">{{ '%.4f'|format(metrics.E) if metrics.E is not none else '—' }}</td><td>—</td>
+              </tr>
+              {% for profile in metrics.sensitivity.profiles %}
+              <tr>
+                <td>{{ profile.title }}</td>
+                <td>{{ profile.weights.volume }}</td><td>{{ profile.weights.redundancy }}</td><td>{{ profile.weights.relevance }}</td><td>{{ profile.weights.quality }}</td>
+                <td>{{ '%.4f'|format(profile.E) if profile.E is not none else '—' }}</td>
+                <td class="{{ 'text-success' if profile.delta is not none and profile.delta < 0 else 'text-danger' }}">{{ '%+.4f'|format(profile.delta) if profile.delta is not none else '—' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="table-responsive mt-3">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Смещение веса</th><th>E при w−0,10</th><th>E при w+0,10</th><th>Размах ΔE</th></tr></thead>
+            <tbody>
+              {% for shift in metrics.sensitivity.shifts %}
+              <tr>
+                <td>{{ shift.title }}</td>
+                <td>{{ shift.low }}</td>
+                <td>{{ shift.high }}</td>
+                <td>{{ shift.delta }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="help-text mt-2">Остальные веса при смещении нормируются пропорционально, чтобы сумма оставалась равной 1. Устойчивость вывода: максимальное отклонение E от базового — {{ metrics.sensitivity.max_profile_delta }}.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card mt-4" id="recommendations">
+  <div class="card-header d-flex justify-content-between">
+    <span>Рекомендации по повышению индекса и прогноз эффекта</span>
+    <span class="help-text">ΔE — ожидаемое снижение токсичности после устранения причины</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Рекомендация</th><th>Затронуто</th><th>Высвобождается</th><th>Снижение E (ΔE)</th><th>Экономия, ₽/год</th><th>Энергия, кВт·ч/год</th></tr></thead>
+      <tbody>
+        {% for rec in metrics.recommendations %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ rec.title }}</div>
+            <div class="help-text">{{ rec.text }}</div>
+            {% if rec.note %}<div class="small text-warning">{{ rec.note }}</div>{% endif %}
+          </td>
+          <td>{{ rec.affected }}</td>
+          <td>{% if rec.freed_tb > 0 %}{{ rec.freed_tb | tb }}{% else %}—{% endif %}</td>
+          <td>
+            {% if rec.delta_e is not none %}
+            <span class="badge text-bg-success">−{{ '%.4f'|format(rec.delta_e) }}</span>
+            {% else %}<span class="badge text-bg-secondary">неполные данные</span>{% endif %}
+          </td>
+          <td>{{ rec.saved_rub_year | money }}</td>
+          <td>{{ rec.saved_kwh_year | num(1) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">Данных для формирования рекомендаций недостаточно.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer small text-muted">
+    Прогноз получен пересчётом интегрального индекса при устранении соответствующей компоненты метрики;
+    экономия — по текущим удельным показателям ({{ metrics.counts.assets }} активов, {{ metrics.groups.volume.facts.capacity_tb | tb }}).
+    Отчёт «кандидаты на архивирование/удаление» — на странице <a href="{{ url_for('analytics.redundancy') }}">«Избыточность»</a>.
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>
+<script>
+  const profiles = {{ metrics.sensitivity.profiles | map(attribute='title') | list | tojson }};
+  const values = {{ metrics.sensitivity.profiles | map(attribute='E') | list | tojson }};
+  const baseE = {{ metrics.E if metrics.E is not none else 'null' }};
+  if (document.getElementById('sensitivityChart')) {
+    new Chart(document.getElementById('sensitivityChart'), {
+      type: 'bar',
+      data: {
+        labels: profiles,
+        datasets: [{
+          label: 'E при профиле весов',
+          data: values,
+          backgroundColor: ['#0dcaf0', '#198754', '#ffc107', '#dc3545', '#6f42c1'],
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, max: 1 } },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: ctx => 'E = ' + ctx.parsed.y } }
+        }
+      }
+    });
+  }
+</script>
+{% endblock %}

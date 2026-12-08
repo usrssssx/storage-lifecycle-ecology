@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Пользователи и роли{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Пользователи и роли</h1>
+    <div class="text-muted small">Смена ролей доступна только администратору · всего пользователей: {{ users|length }}</div>
+  </div>
+  <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#newUserModal">+ Пользователь</button>
+</div>
+
+<div class="alert alert-info small">
+  Роли: <strong>администратор</strong> — управление пользователями, справочниками, retention, копиями и настройками;
+  <strong>инженер СХД</strong> — учёт активов, импорт, анализ, создание заявок на удаление;
+  <strong>гость</strong> — неавторизованный пользователь, видит только страницу входа.
+  Пароли хранятся только как PBKDF2-SHA256-хеш с солью; телефоны шифруются Fernet.
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>#</th><th>ФИО / e-mail</th><th>Роль (изменение)</th><th>Телефон</th><th>Создан</th><th>Последний вход</th><th>Доступ</th><th></th></tr></thead>
+      <tbody>
+        {% for user in users %}
+        <tr class="{% if not user.is_active %}table-secondary{% endif %}">
+          <td>{{ user.id }}</td>
+          <td>
+            <div class="fw-semibold">{{ user.full_name }}</div>
+            <div class="small text-muted">{{ user.email }}</div>
+          </td>
+          <td>
+            <form method="post" action="{{ url_for('admin.change_role', user_id=user.id) }}" class="d-flex gap-1">
+              {{ csrf_field() }}
+              <select class="form-select form-select-sm" name="role" style="min-width: 150px;">
+                {% for key, title in roles.items() %}
+                <option value="{{ key }}" {% if user.role == key %}selected{% endif %}>{{ title }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-sm btn-outline-success" type="submit">Сменить</button>
+            </form>
+          </td>
+          <td class="small">{{ user.phone_enc | mask_phone if user.phone_enc else '—' }}</td>
+          <td class="small">{{ user.created_at | dt }}</td>
+          <td class="small">{{ user.last_login_at | dt }}</td>
+          <td>
+            {% if user.is_active %}<span class="badge text-bg-success">активен</span>{% else %}<span class="badge text-bg-secondary">заблокирован</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <form method="post" action="{{ url_for('admin.toggle_user', user_id=user.id) }}" class="d-inline">
+              {{ csrf_field() }}
+              <button class="btn btn-sm btn-outline-{{ 'secondary' if user.is_active else 'success' }}" type="submit">
+                {{ 'Заблокировать' if user.is_active else 'Разблокировать' }}
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal fade" id="newUserModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('admin.create_user') }}">
+        {{ csrf_field() }}
+        <div class="modal-header"><h5 class="modal-title">Новый пользователь</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label required">ФИО</label><input class="form-control" name="full_name" required maxlength="100"></div>
+          <div class="mb-3"><label class="form-label required">Электронная почта</label><input type="email" class="form-control" name="email" required maxlength="255"></div>
+          <div class="mb-3"><label class="form-label required">Пароль (не менее 8 символов)</label><input type="password" class="form-control" name="password" required minlength="8"></div>
+          <div class="mb-3"><label class="form-label">Роль</label>
+            <select class="form-select" name="role">
+              {% for key, title in roles.items() %}<option value="{{ key }}" {% if key == 'storage_engineer' %}selected{% endif %}>{{ title }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="mb-0"><label class="form-label">Телефон (шифруется)</label><input class="form-control" name="phone" maxlength="40"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Отмена</button>
+          <button type="submit" class="btn btn-success">Создать</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
