@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field with context %}
+{% block title %}Копия {{ manifest.backup_id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <div class="text-muted small mb-1"><a class="text-decoration-none" href="{{ url_for('backup.index') }}">Резервные копии</a> / {{ manifest.backup_id }}</div>
+    <h1 class="h4 mb-1">{{ manifest.backup_id }}</h1>
+    <div class="d-flex gap-2">
+      <span class="badge text-bg-{{ 'success' if manifest.type == 'full' else 'info' }}">{{ 'полная' if manifest.type == 'full' else 'инкрементальная' }}</span>
+      <span class="badge text-bg-{{ 'success' if manifest.integrity_status == 'ok' else ('danger' if manifest.integrity_status == 'failed' else 'secondary') }}">целостность: {{ manifest.integrity_status }}</span>
+      {% if manifest.base_backup_id %}<span class="badge text-bg-light border">база: {{ manifest.base_backup_id }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('backup.verify', backup_id=manifest.backup_id) }}">{{ csrf_field() }}<button class="btn btn-outline-secondary btn-sm" type="submit">Проверить целостность</button></form>
+  </div>
+</div>
+
+{% if verify_result %}
+<div class="alert alert-{{ 'success' if verify_result.status == 'ok' else 'danger' }}">
+  <strong>Результат проверки:</strong> {{ 'целостность подтверждена' if verify_result.status == 'ok' else 'обнаружены проблемы' }}.
+  {% if verify_result.problems %}<ul class="mb-0 mt-2 small">{% for problem in verify_result.problems %}<li>{{ problem }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header">Манифест копии</div>
+      <div class="card-body">
+        <div class="row g-3 small">
+          <div class="col-md-6"><div class="text-muted">Создана</div><div class="fw-semibold">{{ manifest.created_at | dt }}</div></div>
+          <div class="col-md-6"><div class="text-muted">Тип</div><div class="fw-semibold">{{ manifest.type }}</div></div>
+          <div class="col-md-6"><div class="text-muted">Размер</div><div class="fw-semibold">{{ manifest.size_bytes }} байт</div></div>
+          <div class="col-md-6"><div class="text-muted">SHA-256 основного файла</div><div class="code-badge">{{ manifest.sqlite_sha256 }}</div></div>
+          <div class="col-md-6"><div class="text-muted">Создал</div><div class="fw-semibold">пользователь #{{ manifest.created_by or '—' }}</div></div>
+          <div class="col-md-6"><div class="text-muted">Последнее восстановление</div><div class="fw-semibold">{{ manifest.restored_at | dt }}</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-4">
+      <div class="card-header">Файлы и контрольные суммы SHA-256</div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Файл</th><th>Размер</th><th>SHA-256 (манифест)</th><th>Записей</th></tr></thead>
+          <tbody>
+            {% for file in manifest.files %}
+            <tr>
+              <td><span class="code-badge">{{ file.name }}</span></td>
+              <td class="small">{{ file.size }} Б</td>
+              <td><span class="code-badge">{{ file.sha256 }}</span></td>
+              <td class="small">{{ file.records if file.records is defined else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Содержимое копии</div>
+      <div class="card-body">
+        <div class="row g-2 small">
+          {% if manifest.counts %}
+          {% for table, count in manifest.counts.items() %}
+          <div class="col-md-4 d-flex justify-content-between border-bottom py-1"><span class="text-muted">{{ table }}</span><strong>{{ count }}</strong></div>
+          {% endfor %}
+          {% else %}<div class="text-muted">Счётчики отсутствуют.</div>{% endif %}
+        </div>
+        {% if manifest.mongo_counts %}
+        <hr>
+        <div class="fw-semibold mb-2">Коллекции MongoDB</div>
+        <div class="row g-2 small">
+          {% for name, count in manifest.mongo_counts.items() %}
+          <div class="col-md-4 d-flex justify-content-between border-bottom py-1"><span class="text-muted">{{ name }}</span><strong>{{ count }}</strong></div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="alert alert-warning small mt-3 mb-0">Экспорт MongoDB отсутствует (сервер был недоступен при создании копии).</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card border-danger">
+      <div class="card-header text-danger">Восстановление из копии</div>
+      <div class="card-body">
+        <p class="small">
+          Текущие данные SQLite будут заменены содержимым копии, коллекции MongoDB — импортированы из экспорта.
+          Перед восстановлением автоматически создаётся страховая копия.
+        </p>
+        <form method="post" action="{{ url_for('backup.restore', backup_id=manifest.backup_id) }}"
+              onsubmit="return confirm('Восстановить данные из этой копии? Текущие данные будут заменены.');">
+          {{ csrf_field() }}
+          <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="confirmRestore" name="confirm" required>
+            <label class="form-check-label small" for="confirmRestore">Подтверждаю замену текущих данных</label>
+          </div>
+          <button class="btn btn-danger w-100" type="submit">Восстановить из копии</button>
+        </form>
+        <div class="help-text mt-2">После восстановления выполните проверку целостности и убедитесь, что данные соответствуют ожидаемому состоянию.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

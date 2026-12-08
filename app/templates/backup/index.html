@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field, empty_state with context %}
+{% block title %}Резервное копирование{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h4 mb-1">Резервное копирование и восстановление</h1>
+    <div class="text-muted small">Полные и инкрементальные копии SQLite и MongoDB, проверка целостности по SHA-256, восстановление</div>
+  </div>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('backup.create_full') }}">{{ csrf_field() }}<button class="btn btn-success btn-sm" type="submit">Создать полную копию</button></form>
+    <form method="post" action="{{ url_for('backup.create_incremental') }}">{{ csrf_field() }}<button class="btn btn-outline-success btn-sm" type="submit">Создать инкрементальную</button></form>
+  </div>
+</div>
+
+{% if not mongo_available %}
+<div class="alert alert-warning small">
+  MongoDB недоступна: копия будет содержать только SQLite-часть, экспорт коллекций MongoDB не выполнится.
+  Метаданные копии сохранятся в локальный реестр <code>backups/index.json</code>.
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="card stat-card"><div class="card-body"><div class="stat-label">Копий в реестре</div><div class="stat-value">{{ usage.backups }}</div></div></div></div>
+  <div class="col-md-4"><div class="card stat-card"><div class="card-body"><div class="stat-label">Занято на диске</div><div class="stat-value">{{ (usage.size_bytes / 1024 / 1024) | round(2) }} МБ</div></div></div></div>
+  <div class="col-md-4"><div class="card stat-card"><div class="card-body"><div class="stat-label">Файл БД</div><div class="small text-muted text-break">{{ sqlite_path }}</div></div></div></div>
+</div>
+
+<div class="alert alert-info small">
+  <strong>Демонстрация полного цикла одной командой:</strong>
+  <code>python scripts/demo_backup_cycle.py</code> — создаёт полную копию, изменяет актив, создаёт инкрементальную копию,
+  восстанавливает данные и проверяет контрольные суммы. В интерфейсе: создайте копию → измените актив в реестре →
+  откройте копию → «Проверить целостность» → «Восстановить».
+</div>
+
+<div class="card">
+  <div class="card-header">Резервные копии</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>ID</th><th>Тип</th><th>Создана</th><th>Базовая копия</th><th>Размер</th><th>Содержимое</th><th>Целостность</th><th>Восстановление</th><th></th></tr></thead>
+      <tbody>
+        {% for backup in backups %}
+        <tr>
+          <td><a class="fw-semibold text-decoration-none" href="{{ url_for('backup.detail', backup_id=backup.backup_id) }}">{{ backup.backup_id }}</a></td>
+          <td>{% if backup.type == 'full' %}<span class="badge text-bg-success">полная</span>{% else %}<span class="badge text-bg-info">инкрементальная</span>{% endif %}</td>
+          <td class="small">{{ backup.created_at | dt }}</td>
+          <td class="small text-muted">{{ backup.base_backup_id|default('—') or '—' }}</td>
+          <td class="small">{{ (backup.size_bytes|default(0) / 1024) | round(1) }} КБ</td>
+          <td class="small text-muted">
+            {% if backup.counts %}{% for table, count in backup.counts.items() %}{{ table }}: {{ count }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}—{% endif %}
+          </td>
+          <td>
+            {% if backup.integrity_status == 'ok' %}<span class="badge text-bg-success">ok</span>
+            {% elif backup.integrity_status == 'failed' %}<span class="badge text-bg-danger">failed</span>
+            {% else %}<span class="badge text-bg-secondary">не проверена</span>{% endif %}
+          </td>
+          <td class="small">{{ backup.restored_at|default(none) | dt }}</td>
+          <td class="text-end text-nowrap">
+            <form method="post" action="{{ url_for('backup.verify', backup_id=backup.backup_id) }}" class="d-inline">
+              {{ csrf_field() }}
+              <button class="btn btn-sm btn-outline-secondary" type="submit">Проверить</button>
+            </form>
+            <a class="btn btn-sm btn-outline-success" href="{{ url_for('backup.detail', backup_id=backup.backup_id) }}">Открыть</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9">{{ empty_state('Резервных копий ещё нет', 'Создайте полную копию — это первая операция перед демонстрацией восстановления.') }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
