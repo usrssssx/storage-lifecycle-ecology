@@ -1,0 +1,38 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Runtime data
+data/
+backups/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.log
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+
+# Второй агент ведёт пояснительную записку — её не коммитим.
+ПЗ/
+
+# Исходные документы дисциплины (не изменяются и не входят в программную часть).
+КР_ЭД_Методичка_Версия_002.docx
+Приказ_№_1583_о_от_02_07_2021_О_курсовом_проекте.pdf
+План_Курсовой_Глущенко_Даниил_ИД23_2.pdf
+План_работы_Глущенко_08-25.12.2026.md
+Отзыв_на_курсовую_работу_—_бланк_ЭД,_2025_2026.docx
