@@ -22,7 +22,7 @@ AUTHOR = {
     "university": "Финансовый университет при Правительстве Российской Федерации",
     "faculty": "Факультет информационных технологий и анализа больших данных",
     "discipline": "Экология данных",
-    "supervisor": "Ахмад Али",
+    "supervisor": "Эбрахим Али",
     "email": "daniil.glushenko@example.ru",
     "telegram": "@daniil_glushenko",
     "start": "октябрь 2026",
