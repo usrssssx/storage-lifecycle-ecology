@@ -780,8 +780,13 @@ def _sensitivity(scores: dict[str, float | None], base_e: float | None) -> dict:
 # Кандидаты на архивирование/удаление
 # ---------------------------------------------------------------------------
 
-def _depth(asset, level: int = 0) -> int:
-    return level if asset.parent is None else _depth(asset.parent, level + 1)
+def _depth(asset, level: int = 0, seen: set[int] | None = None) -> int:
+    """Глубина актива в иерархии; устойчиво к повреждённым данным с циклом."""
+    seen = set() if seen is None else seen
+    if asset.id in seen or asset.parent is None:
+        return level
+    seen.add(asset.id)
+    return _depth(asset.parent, level + 1, seen)
 
 
 def build_candidates(context: dict, metrics: dict, dup_analysis: dict) -> list[dict]:
@@ -835,19 +840,27 @@ def build_candidates(context: dict, metrics: dict, dup_analysis: dict) -> list[d
     # в кандидаты, учитывается объём верхнего узла; его потомки не суммируются.
     candidate_ids = {c["id"] for c in candidates}
 
-    def _subtree_ids(asset) -> set[int]:
+    def _subtree_ids(asset, seen: set[int] | None = None) -> set[int]:
+        seen = set() if seen is None else seen
+        if asset.id in seen:
+            return set()
+        seen.add(asset.id)
         ids = {asset.id}
         for child in asset.children:
             if child.deleted_at is None:
-                ids |= _subtree_ids(child)
+                ids |= _subtree_ids(child, seen)
         return ids
 
-    def _leaf_capacity(asset) -> float:
+    def _leaf_capacity(asset, seen: set[int] | None = None) -> float:
         """Физический объём ветки: сумма ёмкостей листовых активов."""
+        seen = set() if seen is None else seen
+        if asset.id in seen:
+            return 0.0
+        seen.add(asset.id)
         children = [child for child in asset.children if child.deleted_at is None]
         if not children:
             return float(asset.capacity_tb or 0)
-        return sum(_leaf_capacity(child) for child in children)
+        return sum(_leaf_capacity(child, seen) for child in children)
 
     freed = 0.0
     counted: set[int] = set()

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy.exc import IntegrityError
 
 from ..audit import diff, log_action, snapshot
 from ..extensions import db
@@ -13,6 +14,21 @@ from ..utils import ValidationError, form_int, form_str
 bp = Blueprint("dictionaries", __name__)
 
 
+def _location_name_taken(name: str, exclude_id: int | None = None) -> bool:
+    """Проверка дубля названия площадки без учёта регистра (в том числе для кириллицы).
+
+    SQLite-функция lower() не понижает регистр кириллицы, поэтому сравнение выполняется
+    в Python через casefold(); это же защищает от IntegrityError при гонке.
+    """
+    target = name.strip().casefold()
+    for location in StorageLocation.query.all():
+        if exclude_id is not None and location.id == exclude_id:
+            continue
+        if (location.name or "").strip().casefold() == target:
+            return True
+    return False
+
+
 @bp.post("/locations/new")
 @admin_required
 def create_location():
@@ -20,7 +36,7 @@ def create_location():
         name = form_str(request.form, "name")
         if not name:
             raise ValidationError("Название площадки обязательно.")
-        if StorageLocation.query.filter(db.func.lower(StorageLocation.name) == name.lower()).first():
+        if _location_name_taken(name):
             raise ValidationError("Площадка с таким названием уже существует.")
         location = StorageLocation(
             name=name,
@@ -35,6 +51,9 @@ def create_location():
     except ValidationError as exc:
         db.session.rollback()
         flash(str(exc), "danger")
+    except IntegrityError:
+        db.session.rollback()
+        flash("Площадка с таким названием уже существует.", "danger")
     return redirect(url_for("dictionaries.locations"))
 
 
@@ -49,6 +68,8 @@ def update_location(location_id: int):
         name = form_str(request.form, "name")
         if not name:
             raise ValidationError("Название площадки обязательно.")
+        if _location_name_taken(name, exclude_id=location.id):
+            raise ValidationError("Площадка с таким названием уже существует.")
         location.name = name
         location.rack_code = form_str(request.form, "rack_code") or None
         location.address = form_str(request.form, "address") or None
@@ -60,6 +81,9 @@ def update_location(location_id: int):
     except ValidationError as exc:
         db.session.rollback()
         flash(str(exc), "danger")
+    except IntegrityError:
+        db.session.rollback()
+        flash("Площадка с таким названием уже существует.", "danger")
     return redirect(url_for("dictionaries.locations"))
 
 
@@ -112,6 +136,9 @@ def create_type():
     except ValidationError as exc:
         db.session.rollback()
         flash(str(exc), "danger")
+    except IntegrityError:
+        db.session.rollback()
+        flash("Тип с таким кодом уже существует.", "danger")
     return redirect(url_for("dictionaries.types"))
 
 

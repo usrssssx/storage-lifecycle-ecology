@@ -87,14 +87,17 @@ def parse_registry_file(filename: str, data: bytes) -> tuple[list[dict], list[di
 
     sample = text[:4096]
     delimiter = ";" if sample.count(";") > sample.count(",") else ","
-    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
-    if not reader.fieldnames:
-        return [], [{"row": 1, "field": "file", "message": "CSV-файл пуст или не содержит заголовка"}]
     rows = []
-    for index, row in enumerate(reader, start=2):
-        clean = {str(k).strip(): (v.strip() if isinstance(v, str) else v) for k, v in row.items() if k is not None}
-        clean["_row"] = index
-        rows.append(clean)
+    try:
+        reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
+        if not reader.fieldnames:
+            return [], [{"row": 1, "field": "file", "message": "CSV-файл пуст или не содержит заголовка"}]
+        for index, row in enumerate(reader, start=2):
+            clean = {str(k).strip(): (v.strip() if isinstance(v, str) else v) for k, v in row.items() if k is not None}
+            clean["_row"] = index
+            rows.append(clean)
+    except csv.Error as exc:
+        return [], [{"row": 1, "field": "file", "message": f"Некорректный формат CSV: {exc}"}]
     return rows, []
 
 
@@ -434,12 +437,15 @@ def parse_telemetry_file(filename: str, data: bytes) -> tuple[list[dict], list[d
 
     sample = text[:4096]
     delimiter = ";" if sample.count(";") > sample.count(",") else ","
-    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
     rows = []
-    for index, row in enumerate(reader, start=2):
-        clean = {str(k).strip(): (v.strip() if isinstance(v, str) else v) for k, v in row.items() if k is not None}
-        clean["_row"] = index
-        rows.append(clean)
+    try:
+        reader = csv.DictReader(io.StringIO(text, newline=""), delimiter=delimiter)
+        for index, row in enumerate(reader, start=2):
+            clean = {str(k).strip(): (v.strip() if isinstance(v, str) else v) for k, v in row.items() if k is not None}
+            clean["_row"] = index
+            rows.append(clean)
+    except csv.Error as exc:
+        return [], [{"row": 1, "field": "file", "message": f"Некорректный формат CSV: {exc}"}], file_checksum
     return rows, [], file_checksum
 
 

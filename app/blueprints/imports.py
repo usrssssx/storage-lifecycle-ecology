@@ -129,16 +129,14 @@ def sample(kind: str):
         ]
         filename = "registry_with_errors.csv"
     elif kind == "registry_valid":
-        buffer = io.StringIO()
-        writer = csv.writer(buffer, delimiter=";")
-        writer.writerow(
-            ["inventory_number", "type_code", "location_name", "serial_number", "commissioned_at",
-             "capacity_tb", "warranty_until", "vendor_model", "status"]
-        )
         type_codes = [t.code for t in StorageType.query.order_by(StorageType.id).limit(4)]
         locations = [loc.name for loc in StorageLocation.query.order_by(StorageLocation.id).limit(2)]
+        rows = [
+            ["inventory_number", "type_code", "location_name", "serial_number", "commissioned_at",
+             "capacity_tb", "warranty_until", "vendor_model", "status"]
+        ]
         for index in range(1, 6):
-            writer.writerow(
+            rows.append(
                 [
                     f"INV-IMPORT-{index:03d}",
                     type_codes[(index - 1) % len(type_codes)],
@@ -152,18 +150,11 @@ def sample(kind: str):
                 ]
             )
         filename = "registry_valid.csv"
-        return Response(
-            buffer.getvalue(),
-            mimetype="text/csv; charset=utf-8",
-            headers={"Content-Disposition": f"attachment; filename={filename}"},
-        )
     elif kind == "telemetry":
-        buffer = io.StringIO()
-        writer = csv.writer(buffer, delimiter=";")
-        writer.writerow(
+        rows = [
             ["inventory_number", "captured_at", "capacity_tb", "used_tb", "smart_alerts", "wear_used",
              "downtime_hours", "period_hours"]
-        )
+        ]
         assets = (
             StorageAsset.query.filter(StorageAsset.deleted_at.is_(None), StorageAsset.capacity_tb > 0)
             .order_by(StorageAsset.id)
@@ -171,7 +162,7 @@ def sample(kind: str):
             .all()
         )
         for index, asset in enumerate(assets, start=1):
-            writer.writerow(
+            rows.append(
                 [
                     asset.inventory_number,
                     f"2026-12-{(index % 9) + 1:02d}",
@@ -183,7 +174,7 @@ def sample(kind: str):
                     720,
                 ]
             )
-        writer.writerow(["INV-NOT-EXISTS", "2026-12-01", "10", "5", "0", "0.1", "0", "720"])
+        rows.append(["INV-NOT-EXISTS", "2026-12-01", "10", "5", "0", "0.1", "0", "720"])
         filename = "telemetry_sample.csv"
     else:
         flash("Неизвестный образец файла.", "danger")
@@ -194,6 +185,6 @@ def sample(kind: str):
     writer.writerows(rows)
     return Response(
         buffer.getvalue(),
-        mimetype="text/csv; charset=utf-8",
+        mimetype="text/csv",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )

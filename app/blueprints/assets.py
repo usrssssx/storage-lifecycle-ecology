@@ -62,6 +62,24 @@ SORT_COLUMNS = {
 PAGE_SIZE = 20
 
 
+def _would_create_cycle(asset: StorageAsset | None, parent: StorageAsset) -> bool:
+    """Защита иерархии от циклов: родитель не может быть потомком актива.
+
+    Обходим цепочку предков выбранного родителя; если встречаем сам актив —
+    присвоение parent_id создало бы замкнутый цикл (и рекурсию в расчётах).
+    """
+    if asset is None:
+        return False
+    seen: set[int] = set()
+    node: StorageAsset | None = parent
+    while node is not None and node.id not in seen:
+        if node.id == asset.id:
+            return True
+        seen.add(node.id)
+        node = node.parent
+    return False
+
+
 def asset_checksum(asset: StorageAsset) -> str:
     payload = {
         "inventory_number": asset.inventory_number,
@@ -220,8 +238,11 @@ def _fill_asset_from_form(asset: StorageAsset | None) -> StorageAsset:
     if parent_id:
         if asset and parent_id == asset.id:
             raise ValidationError("Актив не может быть родителем сам для себя.")
-        if db.session.get(StorageAsset, parent_id) is None:
+        parent_candidate = db.session.get(StorageAsset, parent_id)
+        if parent_candidate is None:
             raise ValidationError("Родительский актив не найден.")
+        if _would_create_cycle(asset, parent_candidate):
+            raise ValidationError("Родительский актив не может быть потомком этого актива: цикл в иерархии.")
     owner = form_str(request.form, "owner") or None
     contact_raw = form_str(request.form, "owner_contact")
     notes = form_str(request.form, "notes") or None

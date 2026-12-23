@@ -198,6 +198,6 @@ def export_audit():
     log_action("export", "audit_log", None, details={"rows": query.count()}, user=current_user, commit=True)
     return Response(
         "\ufeff" + buffer.getvalue(),
-        mimetype="text/csv; charset=utf-8",
+        mimetype="text/csv",
         headers={"Content-Disposition": "attachment; filename=audit_log.csv"},
     )

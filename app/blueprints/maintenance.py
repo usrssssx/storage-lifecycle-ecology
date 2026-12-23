@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
-from sqlalchemy import or_
+from sqlalchemy import case, or_
 
 from ..audit import diff, log_action, snapshot
 from ..extensions import db
@@ -41,7 +41,10 @@ def index():
         )
     page = max(1, request.args.get("page", 1, type=int) or 1)
     pagination = query.order_by(
-        MaintenanceRecord.status.asc(), MaintenanceRecord.planned_at.desc()
+        # Запланированные работы — первыми (чтобы новая работа была видна сразу),
+        # внутри группы — по дате плана от поздних к ранним; выполненные — следом.
+        case((MaintenanceRecord.status == "planned", 0), else_=1),
+        MaintenanceRecord.planned_at.desc(),
     ).paginate(page=page, per_page=25, error_out=False)
     return render_template("maintenance/list.html", pagination=pagination, filters=request.args)
 
